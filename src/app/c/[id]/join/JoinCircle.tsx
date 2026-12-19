@@ -42,13 +42,14 @@ export function JoinCircle({ circleId, invite }: { circleId: string; invite: str
     setBusy(true);
     setError(null);
     try {
-      await post(`/api/circles/${circleId}/join`, {
+      const r = await post<{ personalToken: string }>(`/api/circles/${circleId}/join`, {
         invite,
         name: me.name.trim(),
         lang: me.lang,
         account: { bankCode: me.bankCode, accountNumber: me.accountNumber, accountName: me.accountName.trim() },
         wordHash: sha256Hex(`gbangba-draw:${me.word.trim().toLowerCase()}`),
       });
+      localStorage.setItem(`gb:link:${circleId}`, `${location.origin}/c/${circleId}/k/${r.personalToken}`);
       router.push(`/c/${circleId}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not join.");

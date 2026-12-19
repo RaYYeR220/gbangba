@@ -27,6 +27,7 @@ export function Board({ circleId }: { circleId: string }) {
   const [payRound, setPayRound] = useState<number | null>(null);
   const [demoBusy, setDemoBusy] = useState<string | null>(null);
   const [invite, setInvite] = useState<string | null>(null);
+  const [personal, setPersonal] = useState<string | null>(null);
 
   useEffect(() => {
     if (c.demo) fetch("/api/demo/cast").then(async (r) => r.ok && setCast(await r.json()));
@@ -34,6 +35,7 @@ export function Board({ circleId }: { circleId: string }) {
 
   useEffect(() => {
     setInvite(localStorage.getItem(`gb:invite:${circleId}`));
+    if (!localStorage.getItem(`gb:link-saved:${circleId}`)) setPersonal(localStorage.getItem(`gb:link:${circleId}`));
   }, [circleId]);
 
   // while the order is being drawn, ask the server to complete it once the beacon exists
@@ -167,6 +169,31 @@ export function Board({ circleId }: { circleId: string }) {
       )}
 
       <div className="mb-4 space-y-4">
+        {personal && (
+          <Card tone="accent">
+            <Eyebrow>Keep your personal link</Eyebrow>
+            <p className="mb-3 text-[15px]">This link is you in this circle: it opens your view on any phone. Send it to yourself on WhatsApp and don&apos;t share it.</p>
+            <div className="flex flex-wrap gap-2">
+              <a
+                className="inline-flex min-h-12 items-center rounded-full bg-accent px-5 font-medium text-accent-ink"
+                href={`https://wa.me/?text=${encodeURIComponent(`My Gbangba link for "${s.config.name}" (keep private): ${personal}`)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Send it to myself
+              </a>
+              <button
+                className="min-h-12 rounded-full px-4 text-[14px] text-muted hover:bg-ink/[0.05]"
+                onClick={() => {
+                  localStorage.setItem(`gb:link-saved:${circleId}`, "1");
+                  setPersonal(null);
+                }}
+              >
+                I&apos;ve saved it
+              </button>
+            </div>
+          </Card>
+        )}
         <RewriteBanner rewrites={c.rewrites} view={v} demo={s.demo} onRestore={() => demoAction("restore")} onAccept={c.acceptRecord} />
       </div>
 

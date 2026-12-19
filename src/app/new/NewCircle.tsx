@@ -36,7 +36,7 @@ export function NewCircle({ preset }: { preset: { name?: string; contribution?: 
     setBusy(true);
     setError(null);
     try {
-      const r = await post<{ id: string; invite: string }>("/api/circles", {
+      const r = await post<{ id: string; invite: string; personalToken: string }>("/api/circles", {
         config: { name: name.trim(), contribution: c, frequency, startDate, size: n, graceHours: Number(grace), guaranteedSlots: Number(guaranteed) },
         organiser: {
           name: me.name.trim(),
@@ -46,6 +46,7 @@ export function NewCircle({ preset }: { preset: { name?: string; contribution?: 
         },
       });
       localStorage.setItem(`gb:invite:${r.id}`, r.invite);
+      localStorage.setItem(`gb:link:${r.id}`, `${location.origin}/c/${r.id}/k/${r.personalToken}`);
       router.push(`/c/${r.id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not create the circle.");

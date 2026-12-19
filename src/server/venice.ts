@@ -93,7 +93,8 @@ export async function chatJson<T>(messages: ChatMessage[], o: ChatOptions & { js
   try {
     return JSON.parse(cleaned) as T;
   } catch {
-    console.error(`[venice] invalid JSON (finish=${finish}, out=${usage?.completion_tokens}): ${cleaned.slice(0, 300)} … ${cleaned.slice(-200)}`);
+    // metadata only: model output can carry members' names and account numbers
+    console.error(`[venice] invalid JSON (finish=${finish}, out_tokens=${usage?.completion_tokens}, chars=${cleaned.length})`);
     throw new AIUnavailable(finish === "length" ? "the answer was cut off" : "the model did not return valid JSON");
   }
 }
