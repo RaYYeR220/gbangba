@@ -105,8 +105,10 @@ export function useCircle(id: string, pollMs = 5000): CircleData {
       if (!res.ok) return;
       const data = (await res.json()) as { events: LedgerEvent[]; head: { seq: number; hash: string } };
       const merged = [...cur, ...data.events];
-      // the server's head must continue the record we hold; if not, history moved under us
-      if (data.head.seq !== merged.length || data.head.hash !== merged.at(-1)?.hash) return await full();
+      // new entries must continue exactly the record we hold, and the server's head must be their end;
+      // anything else means history moved under us, so reload everything and compare with the phone's copy
+      const continues = data.events.length === 0 || data.events[0].prevHash === last.hash;
+      if (!continues || data.head.seq !== merged.length || data.head.hash !== merged.at(-1)?.hash) return await full();
       if (data.events.length) apply(merged);
       setError(null);
     } catch (e) {
