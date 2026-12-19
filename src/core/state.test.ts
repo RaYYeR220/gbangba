@@ -152,6 +152,10 @@ describe("rules that keep people honest", () => {
     const bad = { ...real.data, beacon: { ...real.data.beacon, randomness: "00".repeat(32) } };
     const e = nextEvent({ seq: before.at(-1)!.seq, hash: before.at(-1)!.hash }, "draw.completed", bad as never, "system", "2026-11-03T00:00:00Z");
     expect(() => wouldAccept(before, e)).toThrow(/signature/);
+    // upper-case spelling of the same randomness is refused too: one value, one spelling
+    const upper = { ...real.data, beacon: { ...real.data.beacon, randomness: real.data.beacon.randomness.toUpperCase() } };
+    const e2 = nextEvent({ seq: before.at(-1)!.seq, hash: before.at(-1)!.hash }, "draw.completed", upper as never, "system", "2026-11-03T00:00:00Z");
+    expect(() => wouldAccept(before, e2)).toThrow(/signature/);
   });
 
   it("only the guarantor can accept, from their own link", async () => {

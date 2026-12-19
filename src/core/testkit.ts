@@ -1,5 +1,4 @@
 import { nextEvent, sha256Hex } from "./ledger";
-import { hexToBytes } from "@noble/hashes/utils.js";
 import { drawOrder, drawSeed, DRAND_CHAIN } from "./draw";
 import type { BankAccount, CircleConfig, EventMap, EventType, LedgerEvent } from "./types";
 
@@ -37,10 +36,17 @@ export const account = (n: number, name: string, bankCode = "000013", bankName =
   accountName: name.toUpperCase(),
 });
 
+/** A real quicknet beacon (BLS-verifiable), so tests run the same checks as production. */
+export const REAL_BEACON = {
+  round: 34954261,
+  randomness: "bff375ae179a63136e5cc809fd0a23b8489e2308b9e99b76677c0112b82020b8",
+  signature: "985317fb19f614a1142ed894d75168b127a0a139cbdb21ade67ef182c69f096127bc6b4a626c7a2c208c08addf573d59",
+};
+
 export async function circleWith(
   names: string[],
   config: Partial<CircleConfig> = {},
-  opts: { guarantors?: string[]; beaconRandomness?: string } = {},
+  opts: { guarantors?: string[] } = {},
 ) {
   const b = new LogBuilder();
   const ids = names.map((_, i) => `m${i + 1}`);
@@ -72,11 +78,9 @@ export async function circleWith(
     await b.push("guarantor.named", { memberId: id, guarantorName: `G-${id}`, relation: "brother" }, id);
     await b.push("guarantor.accepted", { memberId: id, guarantorName: `G-${id}` }, `g:${id}`);
   }
-  const beacon = { chain: DRAND_CHAIN, round: 34_000_000 };
+  const beacon = { chain: DRAND_CHAIN, round: REAL_BEACON.round };
   await b.push("circle.locked", { memberIds: ids, beacon }, ids[0]);
-  // a stand-in signature; quicknet randomness is sha256(signature)
-  const signature = opts.beaconRandomness ?? "ab".repeat(48);
-  const randomness = sha256Hex(hexToBytes(signature));
+  const { signature, randomness } = REAL_BEACON;
   const seed = drawSeed(
     ids.map((id, i) => ({ memberId: id, wordHash: sha256Hex(`word-${i}`) })),
     randomness,

@@ -97,15 +97,35 @@ export interface DrandBeacon {
   signature: string;
 }
 
-/** For quicknet the randomness is sha256(signature): anyone can re-check it. */
+const HEX_SIG = /^[0-9a-f]{96}$/; // compressed G1 point, lowercase only
+const HEX_32 = /^[0-9a-f]{64}$/;
+
+/** For quicknet the randomness is sha256(signature). Exact lowercase hex only: one value, one spelling. */
 export function randomnessMatchesSignature(b: Pick<DrandBeacon, "randomness" | "signature">): boolean {
-  if (!/^[0-9a-f]+$/i.test(b.signature) || b.signature.length % 2) return false;
-  return sha256Hex(hexToBytes(b.signature)) === b.randomness.toLowerCase();
+  if (!HEX_SIG.test(b.signature) || !HEX_32.test(b.randomness)) return false;
+  return sha256Hex(hexToBytes(b.signature)) === b.randomness;
 }
 
-/** Full check: the League of Entropy's BLS signature over this round number. */
+/** The randomness a beacon really carries, derived from its signature (never taken on trust). */
+export function beaconRandomness(signature: string): string {
+  if (!HEX_SIG.test(signature)) throw new Error("not a quicknet signature");
+  return sha256Hex(hexToBytes(signature));
+}
+
+const verified = new Map<string, boolean>();
+
+/** Full check: the League of Entropy's BLS signature over this round number (memoised). */
 export function verifyBeacon(b: DrandBeacon): boolean {
   if (!randomnessMatchesSignature(b)) return false;
+  const k = `${b.round}:${b.signature}`;
+  const known = verified.get(k);
+  if (known !== undefined) return known;
+  const ok = blsCheck(b);
+  verified.set(k, ok);
+  return ok;
+}
+
+function blsCheck(b: DrandBeacon): boolean {
   try {
     const roundBytes = new Uint8Array(8);
     new DataView(roundBytes.buffer).setBigUint64(0, BigInt(b.round));

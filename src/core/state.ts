@@ -1,4 +1,4 @@
-import { drawOrder, drawSeed, randomnessMatchesSignature } from "./draw";
+import { beaconRandomness, drawOrder, drawSeed, verifyBeacon } from "./draw";
 import { roundDueAt, roundOpensAt } from "./schedule";
 import type {
   AnyEvent,
@@ -194,10 +194,11 @@ export function applyEvent(s: CircleState, e: AnyEvent): CircleState {
       if (beacon.round !== s.locked.beacon.round || beacon.chain !== s.locked.beacon.chain) {
         throw new LedgerRuleError("the draw must use the beacon round fixed at lock time");
       }
-      if (!randomnessMatchesSignature(beacon)) throw new LedgerRuleError("the beacon randomness does not match its signature");
+      // the League of Entropy's BLS signature over exactly this round, checked here, in the rules
+      if (!verifyBeacon(beacon)) throw new LedgerRuleError("the beacon signature does not verify for this round");
       const seed = drawSeed(
         s.members.map((m) => ({ memberId: m.id, wordHash: m.wordHash })),
-        beacon.randomness,
+        beaconRandomness(beacon.signature),
       );
       if (seed !== e.data.seed) throw new LedgerRuleError("the seed does not follow from the members' words and the beacon");
       const expected = drawOrder({
@@ -340,6 +341,8 @@ export interface CircleView {
   state: CircleState;
   rounds: RoundView[];
   currentRound: number | null;
+  /** unpaid contributions from rounds before the current one */
+  overdue: { round: number; recipientId: string; payment: PaymentView }[];
   positions: Record<string, Position>;
   totals: {
     pot: number;
@@ -383,7 +386,15 @@ export function describe(s: CircleState, nowIso: string): CircleView {
     });
   }
 
-  const currentRound = rounds.find((r) => !r.complete)?.round ?? null;
+  // the round being collected now: the first whose due time (plus grace) is still ahead;
+  // when the schedule has run out, the first round still missing money
+  const currentRound =
+    rounds.find((r) => new Date(r.dueAt).getTime() + graceMs > now)?.round ??
+    rounds.find((r) => !r.complete)?.round ??
+    null;
+  const overdue = rounds
+    .filter((r) => currentRound === null || r.round < currentRound)
+    .flatMap((r) => r.payments.filter((p) => p.late).map((p) => ({ round: r.round, recipientId: r.recipientId, payment: p })));
 
   const positions: Record<string, Position> = {};
   for (const m of s.members) {
@@ -417,6 +428,7 @@ export function describe(s: CircleState, nowIso: string): CircleView {
     state: s,
     rounds,
     currentRound,
+    overdue,
     positions,
     totals: {
       /** what each recipient collects from the others on their turn */
