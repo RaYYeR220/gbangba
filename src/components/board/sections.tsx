@@ -70,9 +70,43 @@ export function RoundList({ view, me }: { view: CircleView; me: Actor | null }) 
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[12px] text-muted">✓ the payer says they paid · ✓✓ the collector confirms it arrived</p>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[12px] text-muted">✓ the payer says they paid · ✓✓ the collector confirms it arrived</p>
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(boardText(view, r.round))}`}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-full border border-line-strong px-3.5 py-1.5 text-[13px] font-medium hover:bg-ink/[0.04]"
+        >
+          Share to the group
+        </a>
+      </div>
     </Card>
   );
+}
+
+/** The round as one WhatsApp message, the way ajo groups already post their list, plus the record's fingerprint. */
+export function boardText(view: CircleView, round: number): string {
+  const s = view.state;
+  const r = view.rounds[round - 1];
+  const first = (id: string) => s.members.find((m) => m.id === id)?.name.split(" ")[0] ?? id;
+  const rec = s.members.find((m) => m.id === r.recipientId)!;
+  const by = (st: string[]) => r.payments.filter((p) => st.includes(p.status)).map((p) => first(p.payerId));
+  const arrived = by(["confirmed"]);
+  const waiting = by(["claimed"]);
+  const disputed = by(["disputed"]);
+  const due = by(["due"]);
+  const lines = [
+    `*${s.config.name}* · round ${r.round} of ${view.rounds.length}`,
+    `Pay ${rec.name} (${rec.account.bankName} ••${rec.account.accountNumber.slice(-4)}) ${naira(s.config.contribution)} by ${lagosDay(r.dueAt)}`,
+    arrived.length ? `✓✓ arrived (${arrived.length}): ${arrived.join(", ")}` : "",
+    waiting.length ? `✓ paid, waiting for ${first(rec.id)}: ${waiting.join(", ")}` : "",
+    disputed.length ? `! not arrived: ${disputed.join(", ")}` : "",
+    due.length ? `— not paid yet: ${due.join(", ")}` : "",
+    `Held in the middle: ${naira(0)}`,
+    `Record ${fingerprint(s.head!.hash)}: check it matches your phone`,
+  ];
+  return lines.filter(Boolean).join("\n");
 }
 
 const order = (st: string) => ({ disputed: 0, claimed: 1, due: 2, confirmed: 3 })[st] ?? 9;
