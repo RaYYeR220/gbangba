@@ -156,7 +156,7 @@ export function applyEvent(s: CircleState, e: AnyEvent): CircleState {
     }
     case "guarantor.named": {
       const m = member(s, e.data.memberId);
-      if (e.actor !== m.id && e.actor !== s.organiserId) throw new LedgerRuleError("only the member or the organiser names a guarantor");
+      if (e.actor !== m.id) throw new LedgerRuleError("members name their own guarantor");
       m.guarantor = { name: e.data.guarantorName, relation: e.data.relation, accepted: false, phoneLast4: e.data.phoneLast4 };
       break;
     }

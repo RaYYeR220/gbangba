@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { customAlphabet } from "nanoid";
 import { append, createCircleRow, getCircle, loadState, newMemberId, newToken, slugify } from "./repo";
-import { actorForToken, currentActor, issueToken, rememberToken, type Actor } from "./auth";
+import { actorForToken, currentActor, issueToken, rememberToken, revokeTokens, type Actor } from "./auth";
 import { beaconForRound, latestBeacon } from "./drand";
 import { db } from "./db";
 import { forbidden, HttpError, notFound, unauthorized } from "./http";
@@ -122,11 +122,13 @@ export const guarantorSchema = z.object({
   phoneLast4: z.string().regex(/^\d{4}$/).optional(),
 });
 
-export async function nameGuarantor(circleId: string, input: z.infer<typeof guarantorSchema>, forMemberId?: string) {
+/** A member names their own guarantor; any earlier guarantor link for them stops working. */
+export async function nameGuarantor(circleId: string, input: z.infer<typeof guarantorSchema>) {
   const g = guarantorSchema.parse(input);
   const a = await requireMember(circleId);
-  const memberId = forMemberId && a.role === "organiser" ? forMemberId : a.subject;
-  await append(circleId, () => ({ type: "guarantor.named", data: { memberId, ...g }, actor: a.subject }));
+  const memberId = a.subject;
+  await append(circleId, () => ({ type: "guarantor.named", data: { memberId, ...g }, actor: memberId }));
+  await revokeTokens(circleId, guarantorActor(memberId));
   const token = newToken();
   await issueToken(circleId, guarantorActor(memberId), "guarantor", token);
   return { memberId, guarantorToken: token };

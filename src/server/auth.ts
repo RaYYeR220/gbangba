@@ -1,5 +1,5 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { createHmac } from "node:crypto";
 import { db } from "./db";
 import { sha256Hex } from "@/core/ledger";
@@ -27,9 +27,18 @@ export async function actorForToken(circleId: string, token: string | undefined)
   return rows[0] ?? null;
 }
 
+/** The person behind this request: their circle cookie, or a personal-link token sent as a Bearer header (for the verifier CLI). */
 export async function currentActor(circleId: string): Promise<Actor | null> {
   const jar = await cookies();
-  return actorForToken(circleId, jar.get(cookieName(circleId))?.value);
+  const fromCookie = jar.get(cookieName(circleId))?.value;
+  if (fromCookie) return actorForToken(circleId, fromCookie);
+  const auth = (await headers()).get("authorization");
+  const bearer = auth?.match(/^Bearer\s+([A-Za-z0-9_-]{10,64})$/)?.[1];
+  return actorForToken(circleId, bearer);
+}
+
+export async function revokeTokens(circleId: string, subject: string) {
+  await db()`delete from tokens where circle_id = ${circleId} and subject = ${subject}`;
 }
 
 export async function rememberToken(circleId: string, token: string) {

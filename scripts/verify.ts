@@ -16,12 +16,18 @@ import type { LedgerEvent } from "../src/core/types";
 async function main() {
   const arg = process.argv[2];
   if (!arg) {
-    console.error("usage: pnpm verify <circle url>");
+    console.error("usage: pnpm verify <circle url | personal link>");
     process.exit(2);
   }
+  // accepts a circle URL (/c/<id>) or a personal link (/c/<id>/k/<token>) for private circles
   const u = new URL(arg);
-  const id = u.pathname.split("/").filter(Boolean).pop()!;
-  const res = await fetch(`${u.origin}/api/circles/${id}/events`, { cache: "no-store" });
+  const parts = u.pathname.split("/").filter(Boolean);
+  const id = parts[1];
+  const token = parts[2] === "k" ? parts[3] : undefined;
+  const res = await fetch(`${u.origin}/api/circles/${id}/events`, {
+    cache: "no-store",
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
   if (!res.ok) throw new Error(`could not load the record (${res.status})`);
   const { events } = (await res.json()) as { events: LedgerEvent[] };
 
