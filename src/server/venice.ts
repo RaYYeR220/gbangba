@@ -87,13 +87,14 @@ export async function chat(messages: ChatMessage[], o: ChatOptions = {}) {
 }
 
 export async function chatJson<T>(messages: ChatMessage[], o: ChatOptions & { json: NonNullable<ChatOptions["json"]> }): Promise<T> {
-  const { message } = await chat(messages, o);
+  const { message, finish, usage } = await chat(messages, o);
   const text = typeof message.content === "string" ? message.content : "";
   const cleaned = text.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
   try {
     return JSON.parse(cleaned) as T;
   } catch {
-    throw new AIUnavailable("the model did not return valid JSON");
+    console.error(`[venice] invalid JSON (finish=${finish}, out=${usage?.completion_tokens}): ${cleaned.slice(0, 300)} … ${cleaned.slice(-200)}`);
+    throw new AIUnavailable(finish === "length" ? "the answer was cut off" : "the model did not return valid JSON");
   }
 }
 

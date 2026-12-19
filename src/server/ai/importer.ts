@@ -57,7 +57,7 @@ export async function proposeImport(messages: WaMessage[]): Promise<ImportPropos
       },
       { role: "user", content: lines },
     ],
-    { json: { name: "ajo_import", schema: SCHEMA }, maxTokens: 6000, timeoutMs: 90_000, reasoning: "medium" },
+    { json: { name: "ajo_import", schema: SCHEMA }, maxTokens: 16000, timeoutMs: 110_000, reasoning: "low" },
   );
   return { ...raw, circleName: raw.circleName ?? undefined };
 }
