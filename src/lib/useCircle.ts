@@ -26,6 +26,8 @@ export interface CircleData {
   ruleError: string | null;
   demo: boolean;
   me: Actor | null;
+  /** the clock the view was computed at (ms) */
+  now: number;
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
@@ -172,7 +174,7 @@ export function useCircle(id: string, pollMs = 5000): CircleData {
     await Promise.all([refresh(), loadMe()]);
   }, [refresh, loadMe]);
 
-  return { events, view, chain, rewrites, ruleError, demo, me, loading, error, refresh: refreshAll, acceptRecord };
+  return { events, view, chain, rewrites, ruleError, demo, me, now, loading, error, refresh: refreshAll, acceptRecord };
 }
 
 export async function post<T = { ok: boolean }>(url: string, body?: unknown): Promise<T> {

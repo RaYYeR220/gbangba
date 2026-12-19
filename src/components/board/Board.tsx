@@ -26,17 +26,16 @@ export function Board({ circleId }: { circleId: string }) {
   const [akowe, setAkowe] = useState(false);
   const [payRound, setPayRound] = useState<number | null>(null);
   const [demoBusy, setDemoBusy] = useState<string | null>(null);
-  const [invite, setInvite] = useState<string | null>(null);
-  const [personal, setPersonal] = useState<string | null>(null);
+  // read once on the client; the first server render shows the loading state, so nothing mismatches
+  const [invite] = useState<string | null>(() => (typeof window === "undefined" ? null : localStorage.getItem(`gb:invite:${circleId}`)));
+  const [personal, setPersonal] = useState<string | null>(() =>
+    typeof window === "undefined" || localStorage.getItem(`gb:link-saved:${circleId}`) ? null : localStorage.getItem(`gb:link:${circleId}`),
+  );
 
   useEffect(() => {
     if (c.demo) fetch(`/api/demo/cast?c=${circleId}`).then(async (r) => r.ok && setCast(await r.json()));
   }, [c.demo, circleId]);
 
-  useEffect(() => {
-    setInvite(localStorage.getItem(`gb:invite:${circleId}`));
-    if (!localStorage.getItem(`gb:link-saved:${circleId}`)) setPersonal(localStorage.getItem(`gb:link:${circleId}`));
-  }, [circleId]);
 
   // while the order is being drawn, ask the server to complete it once the beacon exists
   const phase = c.view?.state.phase;
@@ -58,9 +57,9 @@ export function Board({ circleId }: { circleId: string }) {
     if (!waiting) return undefined;
     const payer = v.state.members.find((m) => m.id === waiting.payerId)!;
     const me = v.state.members.find((m) => m.id === c.me!.subject)!;
-    const d = new Date(Date.now() + 3600_000 - 6 * 60_000).toISOString().slice(0, 16).replace("T", " ");
+    const d = new Date(c.now + 3600_000 - 6 * 60_000).toISOString().slice(0, 16).replace("T", " ");
     return `Acct: ${me.account.accountNumber.slice(0, 2)}******${me.account.accountNumber.slice(-2)}\nAmt: NGN${v.state.config.contribution.toLocaleString("en-NG")}.00 CR\nDesc: TRF FROM ${payer.account.accountName}/${payer.account.bankName.toUpperCase()}\nAvail Bal: NGN212,400.00\nDate: ${d}`;
-  }, [c.view, c.me]);
+  }, [c.view, c.me, c.now]);
 
   const switchTo = useCallback(
     async (memberId: string, asGuarantor = false) => {
