@@ -2,19 +2,25 @@
  * Verify a Gbangba circle from the outside, with nothing but its public record.
  *
  *   pnpm verify https://<host>/c/oja-oba-demo
+ *   pnpm verify https://<host>/c/<id> --remember   keep this run's hashes, like a phone does,
+ *                                                  and flag any entry that changes before the next run
  *
  * Checks: every hash and link in the chain, the drand beacon's BLS signature,
  * that the payout order follows from the members' words and the beacon, and
  * that every entry obeys the circle's rules. Exits non-zero on any failure.
  */
-import { verifyChain, fingerprint } from "../src/core/ledger";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { compareWithMemory, verifyChain, fingerprint } from "../src/core/ledger";
 import { beaconRandomness, drawOrder, drawSeed, verifyBeacon } from "../src/core/draw";
 import { buildState, describe } from "../src/core/state";
 import { naira } from "../src/core/format";
 import type { LedgerEvent } from "../src/core/types";
 
 async function main() {
-  const arg = process.argv[2];
+  const arg = process.argv.slice(2).find((a) => !a.startsWith("--"));
+  const remember = process.argv.includes("--remember");
   if (!arg) {
     console.error("usage: pnpm verify <circle url | personal link>");
     process.exit(2);
@@ -39,6 +45,24 @@ async function main() {
 
   const chain = verifyChain(events);
   ok("hash chain", chain.ok, chain.ok ? `${chain.length} entries, head ${fingerprint(chain.head)}` : `broken at #${chain.brokenAt}: ${chain.reason}`);
+
+  if (remember) {
+    // the same check a member's phone makes: does today's record continue what this machine saw last time?
+    const file = join(homedir(), ".gbangba-verify.json");
+    const store = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Record<string, string[]>) : {};
+    const key = `${u.origin}/c/${id}`;
+    const seen = store[key];
+    if (seen) {
+      const changed = seen.findIndex((h, i) => events[i]?.hash !== h);
+      const last = { seq: seen.length, hash: seen.at(-1)! };
+      const verdict = compareWithMemory(events, last);
+      ok("continues what this machine saw last time", changed === -1, changed === -1 ? `${verdict}: ${seen.length} → ${events.length} entries` : `entry #${changed + 1} changed since the last run`);
+    }
+    if (chain.ok && (!seen || seen.every((h, i) => events[i]?.hash === h))) {
+      store[key] = events.map((e) => e.hash);
+      writeFileSync(file, JSON.stringify(store));
+    }
+  }
 
   let state;
   try {

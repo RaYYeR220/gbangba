@@ -67,7 +67,7 @@ PASS  payout order follows from the seed
 paid directly member to member: ₦820,000 · held in the middle: ₦0
 ```
 
-Example output: the head fingerprint changes every time the group moves. For a private circle, pass your personal link instead of the circle URL. The shared demo group is read-only; `/demo` gives each visitor a private copy to act in.
+Add `--remember` and the verifier keeps this run's hashes on your machine, like a member's phone does; the next run fails if any entry it saw has changed. Example output: the head fingerprint changes every time the group moves. For a private circle, pass your personal link instead of the circle URL. The shared demo group is read-only; `/demo` gives each visitor a private copy to act in.
 
 ## How it is built
 
