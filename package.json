@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "verify": "tsx scripts/verify.ts",
-    "eval:import": "tsx scripts/eval-import.ts"
+    "eval:import": "tsx scripts/eval-import.ts",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@noble/curves": "^2.5.1",
@@ -26,6 +27,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
