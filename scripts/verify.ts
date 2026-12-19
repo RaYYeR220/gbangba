@@ -1,0 +1,70 @@
+/**
+ * Verify a Gbangba circle from the outside, with nothing but its public record.
+ *
+ *   pnpm verify https://<host>/c/oja-oba-demo
+ *
+ * Checks: every hash and link in the chain, the drand beacon's BLS signature,
+ * that the payout order follows from the members' words and the beacon, and
+ * that every entry obeys the circle's rules. Exits non-zero on any failure.
+ */
+import { verifyChain, fingerprint } from "../src/core/ledger";
+import { beaconRandomness, drawOrder, drawSeed, verifyBeacon } from "../src/core/draw";
+import { buildState, describe } from "../src/core/state";
+import { naira } from "../src/core/format";
+import type { LedgerEvent } from "../src/core/types";
+
+async function main() {
+  const arg = process.argv[2];
+  if (!arg) {
+    console.error("usage: pnpm verify <circle url>");
+    process.exit(2);
+  }
+  const u = new URL(arg);
+  const id = u.pathname.split("/").filter(Boolean).pop()!;
+  const res = await fetch(`${u.origin}/api/circles/${id}/events`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`could not load the record (${res.status})`);
+  const { events } = (await res.json()) as { events: LedgerEvent[] };
+
+  let failed = 0;
+  const ok = (label: string, pass: boolean, detail = "") => {
+    console.log(`${pass ? "PASS" : "FAIL"}  ${label}${detail ? `  (${detail})` : ""}`);
+    if (!pass) failed++;
+  };
+
+  const chain = verifyChain(events);
+  ok("hash chain", chain.ok, chain.ok ? `${chain.length} entries, head ${fingerprint(chain.head)}` : `broken at #${chain.brokenAt}: ${chain.reason}`);
+
+  let state;
+  try {
+    state = buildState(events);
+    ok("every entry obeys the circle's rules", true);
+  } catch (e) {
+    ok("every entry obeys the circle's rules", false, (e as Error).message);
+  }
+
+  if (state?.draw && state.locked) {
+    const b = state.draw.beacon;
+    ok("drand beacon signature (League of Entropy, quicknet)", verifyBeacon(b), `round ${b.round}`);
+    ok("beacon round is the one fixed at lock time", b.round === state.locked.beacon.round);
+    const seed = drawSeed(state.members.map((m) => ({ memberId: m.id, wordHash: m.wordHash })), beaconRandomness(b.signature));
+    ok("seed follows from members' words + beacon", seed === state.draw.seed);
+    const order = drawOrder({ memberIds: state.locked.memberIds, guaranteed: new Set(state.locked.guaranteed), guaranteedSlots: state.config.guaranteedSlots, seed });
+    ok("payout order follows from the seed", order.join() === state.draw.order.join());
+  }
+
+  if (state) {
+    const v = describe(state, new Date().toISOString());
+    console.log("");
+    console.log(`${state.config.name}: ${state.members.length} members, ${naira(state.config.contribution)} per round, round ${v.currentRound ?? "-"} of ${v.rounds.length}`);
+    console.log(`paid directly member to member: ${naira(v.totals.paidDirect)} · held in the middle: ${naira(v.totals.heldInMiddle)}`);
+    console.log(`at risk if a collector stops paying: ${naira(v.totals.atRisk)} (covered by guarantors: ${naira(v.totals.atRiskCovered)})`);
+  }
+  console.log("");
+  console.log(failed ? `${failed} check(s) failed` : "all checks passed");
+  process.exit(failed ? 1 : 0);
+}
+
+main().catch((e) => {
+  console.error(e instanceof Error ? e.message : e);
+  process.exit(2);
+});

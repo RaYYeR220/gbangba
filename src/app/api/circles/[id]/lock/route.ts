@@ -1,0 +1,7 @@
+import { handle } from "@/server/http";
+import { lockCircle } from "@/server/actions";
+
+export const POST = handle(async (_req: Request, { params }: { params: Promise<{ id: string }> }) => {
+  const { id } = await params;
+  return lockCircle(id);
+});

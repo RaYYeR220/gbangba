@@ -225,8 +225,9 @@ export function applyEvent(s: CircleState, e: AnyEvent): CircleState {
       const recipient = recipientOf(s, e.data.round);
       const payer = member(s, e.data.payerId);
       const byGuarantor = e.data.paidBy === "guarantor";
-      if (e.actor !== payer.id && e.actor !== "system" && !(byGuarantor && e.actor === s.organiserId)) {
-        throw new LedgerRuleError("only the payer marks their own payment");
+      const guarantorSigned = byGuarantor && e.actor === guarantorActor(payer.id) && !!payer.guarantor?.accepted;
+      if (e.actor !== payer.id && e.actor !== "system" && !guarantorSigned) {
+        throw new LedgerRuleError("only the payer, or their accepted guarantor, marks a payment");
       }
       if (e.actor === recipient) throw new LedgerRuleError("the recipient cannot mark a payment to themself");
       if (p.status === "confirmed") throw new LedgerRuleError("this payment is already confirmed");
