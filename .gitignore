@@ -46,3 +46,5 @@ AGENTS.md
 design/
 /test-results/
 /playwright-report/
+
+.vercel
