@@ -104,12 +104,10 @@ export function FingerprintChip({ hash, state }: { hash: string; state: "match" 
 
 export function MiddleMeter({ paidDirect }: { paidDirect: number }) {
   return (
-    <div className="flex items-baseline gap-3">
-      <div>
-        <div className="text-[12px] uppercase tracking-[0.08em] text-muted">Held in the middle</div>
-        <div className="font-display text-[30px] leading-none tabular">{naira(0)}</div>
-      </div>
-      <div className="text-[13px] text-muted">
+    <div>
+      <div className="text-[12px] font-medium uppercase tracking-[0.08em] text-muted">Held in the middle</div>
+      <div className="mt-1 font-display text-[40px] leading-none tracking-[-0.02em] tabular">{naira(0)}</div>
+      <div className="mt-2 text-[14px] leading-snug text-muted">
         {naira(paidDirect)} paid member to member so far. Nobody, Gbangba included, ever receives the money.
       </div>
     </div>

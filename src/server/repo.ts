@@ -103,41 +103,33 @@ export async function rewriteHistory(circleId: string, seq: number, mutate: (e: 
   await db().begin(async (tx) => {
     const [c] = await tx<CircleRow[]>`select * from circles where id = ${circleId} for update`;
     if (!c?.demo) throw new LedgerRuleError("history can only be rewritten in the demo circle");
-    const rows = await tx<{ body: string; seq: number; hash: string }[]>`
-      select body, seq, hash from events where circle_id = ${circleId} order by seq`;
-    const saved = await tx`select 1 from demo_originals where circle_id = ${circleId} limit 1`;
-    if (saved.length === 0) {
-      for (const r of rows) {
-        await tx`insert into demo_originals (circle_id, seq, body, hash) values (${circleId}, ${r.seq}, ${r.body}, ${r.hash})`;
-      }
-    }
+    // keep the honest version once, so the demo can be undone
+    await tx`insert into demo_originals (circle_id, seq, body, hash)
+             select circle_id, seq, body, hash from events where circle_id = ${circleId}
+             on conflict do nothing`;
+    const rows = await tx<{ body: string }[]>`select body from events where circle_id = ${circleId} order by seq`;
     const events = rows.map((r) => JSON.parse(r.body) as LedgerEvent);
     const out: LedgerEvent[] = events.slice(0, seq - 1);
     for (const e of events.slice(seq - 1)) {
       const base = e.seq === seq ? mutate(e) : e;
       const prev = out.at(-1);
-      out.push(
-        await sealEvent({ seq: base.seq, type: base.type, data: base.data, actor: base.actor, at: base.at, prevHash: prev ? prev.hash : GENESIS }),
-      );
+      out.push(sealEvent({ seq: base.seq, type: base.type, data: base.data, actor: base.actor, at: base.at, prevHash: prev ? prev.hash : GENESIS }));
     }
-    for (const e of out.slice(seq - 1)) {
-      await tx`update events set body = ${canonical(e)}, hash = ${e.hash} where circle_id = ${circleId} and seq = ${e.seq}`;
-    }
-    const last = out.at(-1)!;
-    await tx`update circles set head_hash = ${last.hash} where id = ${circleId}`;
+    const changed = out.slice(seq - 1).map((e) => [String(e.seq), canonical(e), e.hash]);
+    await tx`update events set body = v.body, hash = v.hash
+             from (values ${tx(changed)}) as v (seq, body, hash)
+             where events.circle_id = ${circleId} and events.seq = v.seq::int`;
+    await tx`update circles set head_hash = ${out.at(-1)!.hash} where id = ${circleId}`;
   });
 }
 
 export async function restoreHistory(circleId: string) {
   await db().begin(async (tx) => {
-    const originals = await tx<{ seq: number; body: string; hash: string }[]>`
-      select seq, body, hash from demo_originals where circle_id = ${circleId} order by seq`;
-    if (originals.length === 0) return;
-    for (const o of originals) {
-      await tx`update events set body = ${o.body}, hash = ${o.hash} where circle_id = ${circleId} and seq = ${o.seq}`;
-    }
-    const last = originals.at(-1)!;
-    await tx`update circles set head_hash = ${last.hash} where id = ${circleId}`;
+    await tx`update events set body = o.body, hash = o.hash
+             from demo_originals o
+             where o.circle_id = events.circle_id and o.seq = events.seq and events.circle_id = ${circleId}`;
+    await tx`update circles set head_hash = e.hash from events e
+             where e.circle_id = circles.id and circles.id = ${circleId} and e.seq = circles.head_seq`;
     await tx`delete from demo_originals where circle_id = ${circleId}`;
   });
 }
