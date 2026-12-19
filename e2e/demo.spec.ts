@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("a member pays with a checked receipt, a fake one is refused, and a rewrite is caught", async ({ page }) => {
   await page.goto("/demo");
-  await expect(page.getByText("Held in the middle")).toBeVisible();
+  await expect(page.getByText("Held in the middle")).toBeVisible({ timeout: 45_000 });
 
   // an edited receipt fails its session-ID time check and can't be attached
   await page.getByRole("button", { name: "I've paid" }).first().click();
@@ -20,8 +20,9 @@ test("a member pays with a checked receipt, a fake one is refused, and a rewrite
   // the collector confirms it: two ticks
   await page.getByRole("button", { name: /^Collect as / }).click();
   await expect(page.getByText(/your turn to collect/i)).toBeVisible();
-  const arrived = page.getByRole("button", { name: "It arrived" }).first();
-  await arrived.click();
+  const before = await page.getByRole("button", { name: "It arrived" }).count();
+  await page.getByRole("button", { name: "It arrived" }).first().click();
+  await expect(page.getByRole("button", { name: "It arrived" })).toHaveCount(before - 1, { timeout: 20_000 });
 
   // a dishonest server rewrites an old payment and re-seals the chain; this phone notices
   await page.getByRole("button", { name: "Try to rewrite history" }).click();

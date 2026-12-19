@@ -123,13 +123,30 @@ export async function rewriteHistory(circleId: string, seq: number, mutate: (e: 
   });
 }
 
+/**
+ * Demo only: put the honest entries back. Anything recorded after the rewrite
+ * (it was chained onto the forged history) is re-sealed onto the honest chain,
+ * so the record is whole again and every phone's copy matches.
+ */
 export async function restoreHistory(circleId: string) {
   await db().begin(async (tx) => {
-    await tx`update events set body = o.body, hash = o.hash
-             from demo_originals o
-             where o.circle_id = events.circle_id and o.seq = events.seq and events.circle_id = ${circleId}`;
-    await tx`update circles set head_hash = e.hash from events e
-             where e.circle_id = circles.id and circles.id = ${circleId} and e.seq = circles.head_seq`;
+    const [c] = await tx<CircleRow[]>`select * from circles where id = ${circleId} for update`;
+    if (!c?.demo) throw new LedgerRuleError("history can only be restored in the demo circle");
+    const originals = await tx<{ seq: number; body: string }[]>`
+      select seq, body from demo_originals where circle_id = ${circleId} order by seq`;
+    if (originals.length === 0) return;
+    const later = await tx<{ body: string }[]>`
+      select body from events where circle_id = ${circleId} and seq > ${originals.at(-1)!.seq} order by seq`;
+    const out: LedgerEvent[] = originals.map((o) => JSON.parse(o.body) as LedgerEvent);
+    for (const r of later) {
+      const e = JSON.parse(r.body) as LedgerEvent;
+      out.push(sealEvent({ seq: e.seq, type: e.type, data: e.data, actor: e.actor, at: e.at, prevHash: out.at(-1)!.hash }));
+    }
+    const rows = out.map((e) => [String(e.seq), canonical(e), e.hash]);
+    await tx`update events set body = v.body, hash = v.hash
+             from (values ${tx(rows)}) as v (seq, body, hash)
+             where events.circle_id = ${circleId} and events.seq = v.seq::int`;
+    await tx`update circles set head_hash = ${out.at(-1)!.hash}, head_seq = ${out.at(-1)!.seq} where id = ${circleId}`;
     await tx`delete from demo_originals where circle_id = ${circleId}`;
   });
 }

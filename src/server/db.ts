@@ -12,8 +12,10 @@ function connect() {
     prepare: false, // transaction pooler
     max: 3,
     idle_timeout: 20,
+    // recycle connections often, so one left half-open by a frozen or crashed process can't linger
+    max_lifetime: 120,
     connect_timeout: 15,
-    connection: { search_path: "gb,public" },
+    connection: { search_path: "gb,public", statement_timeout: 20_000 },
   });
 }
 

@@ -48,7 +48,7 @@ pnpm verify https://gbangba.vercel.app/c/oja-oba-demo
 ```
 
 ```
-PASS  hash chain  (109 entries, head 8a8b·e297)
+PASS  hash chain  (108 entries, head 8a8b·e297)
 PASS  every entry obeys the circle's rules
 PASS  drand beacon signature (League of Entropy, quicknet)  (round 33993395)
 PASS  beacon round is the one fixed at lock time
@@ -57,7 +57,7 @@ PASS  payout order follows from the seed
 paid directly member to member: ₦820,000 · held in the middle: ₦0
 ```
 
-For a private circle, pass your personal link instead of the circle URL.
+Example output: the head fingerprint changes every time the group moves. For a private circle, pass your personal link instead of the circle URL. The shared demo group is read-only; `/demo` gives each visitor a private copy to act in.
 
 ## How it is built
 

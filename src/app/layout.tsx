@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, IBM_Plex_Mono } from "next/font/google";
+import { Fraunces, Inter, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 
 // Inter covers ₦ and Yoruba, Igbo and Hausa letters (ẹ ọ ṣ ị ụ ɓ ɗ ƙ) once latin-ext and vietnamese are loaded.
 const inter = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext", "vietnamese"], display: "swap" });
+const fraunces = Fraunces({ variable: "--font-display-face", subsets: ["latin", "latin-ext", "vietnamese"], display: "swap", axes: ["opsz"] });
 const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin", "latin-ext"], weight: ["400", "500"], display: "swap" });
 
 export const metadata: Metadata = {
@@ -19,14 +20,18 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f4f2ed",
+  themeColor: "#0b0f0d",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} ${plexMono.variable} h-full antialiased`}>
+    <html lang="en" data-theme="dark" suppressHydrationWarning className={`${inter.variable} ${fraunces.variable} ${plexMono.variable} h-full antialiased`}>
+      <head>
+        {/* the light theme (for reading in sunlight) is a per-phone choice */}
+        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("gb:theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}` }} />
+      </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

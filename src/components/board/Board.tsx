@@ -9,6 +9,8 @@ import { FingerprintChip, MiddleMeter, cx } from "./parts";
 import { PaySheet } from "./PaySheet";
 import { AkoweSheet } from "@/components/akowe/AkoweSheet";
 import { naira } from "@/core/format";
+import { DEMO_ID } from "@/server/demo/people";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { periodLabel } from "@/core/schedule";
 
 interface Cast {
@@ -119,10 +121,22 @@ export function Board({ circleId }: { circleId: string }) {
             {s.demo && <span className="ml-2 rounded-full bg-warn-soft px-2 py-0.5 text-[12px] font-medium text-warn">Demo group</span>}
           </div>
         </div>
-        <FingerprintChip hash={head.hash} state={chipState} />
+        <div className="flex flex-wrap items-center gap-2">
+          <FingerprintChip hash={head.hash} state={chipState} />
+          <ThemeToggle />
+        </div>
       </header>
 
-      {s.demo && cast && (
+      {circleId === DEMO_ID && (
+        <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-accent/40 bg-accent-soft p-4">
+          <p className="text-[15px]">This is the shared demo group, read-only so it stays the same for everyone. Open your own copy to pay, collect, ask Akọ̀wé and try to cheat.</p>
+          <a href="/demo" className="inline-flex min-h-11 items-center rounded-full bg-accent px-5 font-medium text-accent-ink">
+            Open my own copy
+          </a>
+        </section>
+      )}
+
+      {s.demo && cast && circleId !== DEMO_ID && (
         <section className="mb-4 rounded-[var(--radius-lg)] border border-dashed border-line-strong p-3 sm:p-4">
           <div className="mb-2 text-[13px] text-muted">
             {meName ? (

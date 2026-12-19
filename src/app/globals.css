@@ -1,28 +1,50 @@
 @import "tailwindcss";
 
 /*
- * Tokens. The app surface is light by default (readable in sunlight); every
+ * Tokens. Dark by default, with a light theme for reading in sunlight. Every
  * state is shown by ticks + a word + a colour, never colour alone.
  */
-:root {
-  --bg: #f4f2ed;
-  --card: #fbfaf7;
-  --ink: #161714;
-  --muted: #56594f;
-  --line: rgba(22, 23, 20, 0.11);
-  --line-strong: rgba(22, 23, 20, 0.22);
-  --accent: #0f8a5a;
-  --accent-ink: #ffffff;
-  --accent-soft: rgba(15, 138, 90, 0.1);
-  --ok: #0f8a5a;
-  --ok-soft: rgba(15, 138, 90, 0.1);
-  --warn: #a35d00;
-  --warn-soft: rgba(196, 122, 0, 0.12);
-  --bad: #b3261e;
-  --bad-soft: rgba(179, 38, 30, 0.1);
+:root,
+[data-theme="dark"] {
+  --bg: #0b0f0d;
+  --card: #111714;
+  --ink: #e9ede6;
+  --muted: #aab2a7;
+  --line: rgba(233, 237, 230, 0.1);
+  --line-strong: rgba(233, 237, 230, 0.2);
+  --accent: #c6f24e;
+  --accent-ink: #0b0f0d;
+  --accent-soft: rgba(198, 242, 78, 0.1);
+  --ok: #b2e35c;
+  --ok-soft: rgba(178, 227, 92, 0.12);
+  --warn: #f0b44c;
+  --warn-soft: rgba(240, 180, 76, 0.13);
+  --bad: #ff7a66;
+  --bad-soft: rgba(255, 122, 102, 0.12);
   --radius-sm: 8px;
   --radius-md: 14px;
   --radius-lg: 22px;
+  color-scheme: dark;
+}
+
+/* readable in direct sunlight on a cheap screen */
+[data-theme="light"] {
+  --bg: #f4f2ed;
+  --card: #fbfaf7;
+  --ink: #161714;
+  --muted: #4d5048;
+  --line: rgba(22, 23, 20, 0.11);
+  --line-strong: rgba(22, 23, 20, 0.22);
+  --accent: #3f6a00;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(63, 106, 0, 0.1);
+  --ok: #2f6f1e;
+  --ok-soft: rgba(47, 111, 30, 0.1);
+  --warn: #8f4f00;
+  --warn-soft: rgba(196, 122, 0, 0.12);
+  --bad: #b3261e;
+  --bad-soft: rgba(179, 38, 30, 0.1);
+  color-scheme: light;
 }
 
 @theme inline {

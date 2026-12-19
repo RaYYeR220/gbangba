@@ -1,6 +1,6 @@
 import { handle, HttpError } from "@/server/http";
 import { loadEvents, rewriteHistory } from "@/server/repo";
-import { isDemoCircle } from "@/server/demo/seed";
+import { isPrivateDemo } from "@/server/demo/seed";
 import type { EventMap, LedgerEvent } from "@/core/types";
 
 /**
@@ -11,7 +11,7 @@ import type { EventMap, LedgerEvent } from "@/core/types";
  */
 export const POST = handle(async (req: Request) => {
   const { circleId } = await req.json();
-  if (typeof circleId !== "string" || !(await isDemoCircle(circleId))) throw new HttpError(400, "Not a demo group.");
+  if (typeof circleId !== "string" || !(await isPrivateDemo(circleId))) throw new HttpError(403, "The shared demo group is read-only. Open your own copy at /demo.");
   const events = await loadEvents(circleId);
   const target = events.find((e) => e.type === "payment.claimed" && (e.data as EventMap["payment.claimed"]).round === 2);
   if (!target) throw new HttpError(409, "Nothing to rewrite yet.");

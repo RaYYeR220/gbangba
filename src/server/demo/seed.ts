@@ -268,3 +268,8 @@ export async function forkDemo(): Promise<{ id: string; cast: DemoCast }> {
 export async function isDemoCircle(id: string): Promise<boolean> {
   return (await db()`select 1 from circles where id = ${id} and demo`).length > 0;
 }
+
+/** A visitor's own demo copy: anything they do there changes nobody else's. The shared showcase is read-only. */
+export async function isPrivateDemo(id: string): Promise<boolean> {
+  return id !== DEMO_ID && (await isDemoCircle(id));
+}
