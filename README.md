@@ -4,6 +4,8 @@
 
 **Live:** https://gbangba.vercel.app · **Try the demo group (no sign-in):** https://gbangba.vercel.app/demo
 
+![This round's money as dots of ₦1,000, streaming around the group straight to the collector. Nothing passes through the middle.](docs/landing.png)
+
 ---
 
 On 29 November 2026 the secretary of a ₦1M-a-week traders' contribution group at Arena Market, Lagos [reportedly left for the Netherlands with ₦63 million](https://vanedonline.com/2026/11/29/arena-market-trader-allegedly-flees-to-netherlands-with-%e2%82%a663-million-contribution-money/), apologised in the group's WhatsApp and deleted his account. Every December the same story runs in a new market: the collector, the secretary or the "mama osusu" who held everyone's money is gone before payout day ([Zikoko, 16 Nov](https://www.zikoko.com/money/nigerians-share-their-ajo-horror-stories/), [TheRadar, 22 Nov](https://theradar.ng/business/ajo-esusu-and-december-thrift-how-the-money-moves-and-who-protects-members-when-it-fails)).
@@ -18,6 +20,12 @@ Ajo (esusu, adashe, isusu, osusu) is how millions of Nigerians save for rent, st
 - **Early turns need a guarantor.** The first turns go to members whose guarantor accepted from their own link. If an early collector stops paying, the collector they owe can call the guarantor, who pays on their behalf, on the record.
 - **Akọ̀wé, the group's secretary.** Ask in Yorùbá, Hausa, Igbo, Pidgin or English, by voice note or text. Akọ̀wé answers from the record, reads transfer receipts and bank SMS alerts, drafts reminders in each member's own language, and reads a group's old WhatsApp chat to show the gaps a notebook hides. It never changes the record itself: it offers a button, and a person taps it.
 
+| The round, both ticks on every payment | A re-dated receipt, caught by its own session ID |
+|---|---|
+| ![Round board](docs/board.png) | ![Receipt checks](docs/receipt-check.png) |
+
+![A rewrite of an old payment, caught by the phone that saw it](docs/rewrite-caught.png)
+
 ## Try it in two minutes
 
 1. Open **https://gbangba.vercel.app/demo**. You get your own copy of a 10-member market group in round 5 of 10, as the member who still has to pay.
@@ -26,6 +34,8 @@ Ajo (esusu, adashe, isusu, osusu) is how millions of Nigerians save for rent, st
 4. Tap **Ask Akọ̀wé** and ask *"Abeg, who never pay this week?"*, or send a voice note in Yorùbá.
 5. Tap **Try to rewrite history**. The server changes an old ₦20,000 payment to ₦2,000 and re-seals the chain. Your phone shows what you saw and what it says now.
 6. Open **Verify it yourself**: every check runs in your browser against the raw record.
+
+![An old WhatsApp chat read into rounds, with the gaps it hides](docs/import.png)
 
 Other pages: [read an old WhatsApp chat](https://gbangba.vercel.app/import) · [where the money sits, three ways](https://gbangba.vercel.app/compare) · [start your own ajo](https://gbangba.vercel.app/new).
 
