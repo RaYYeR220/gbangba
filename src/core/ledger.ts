@@ -1,3 +1,5 @@
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import type { AnyEvent, EventMap, EventType, LedgerEvent } from "./types";
 
 export const GENESIS = "0".repeat(64);
@@ -18,12 +20,9 @@ export function canonical(value: unknown): string {
   return "{" + keys.map((k) => JSON.stringify(k) + ":" + canonical(obj[k])).join(",") + "}";
 }
 
-const encoder = new TextEncoder();
-
-export async function sha256Hex(input: string | Uint8Array): Promise<string> {
-  const bytes = typeof input === "string" ? encoder.encode(input) : input;
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes as BufferSource);
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+/** Synchronous SHA-256 (same result in the browser, the server and the tests). */
+export function sha256Hex(input: string | Uint8Array): string {
+  return bytesToHex(sha256(typeof input === "string" ? utf8ToBytes(input) : input));
 }
 
 type Unsealed<T extends EventType> = Omit<LedgerEvent<T>, "hash">;
@@ -39,18 +38,18 @@ export function hashInput<T extends EventType>(e: Unsealed<T>): string {
   });
 }
 
-export async function sealEvent<T extends EventType>(e: Unsealed<T>): Promise<LedgerEvent<T>> {
-  return { ...e, hash: await sha256Hex(hashInput(e)) };
+export function sealEvent<T extends EventType>(e: Unsealed<T>): LedgerEvent<T> {
+  return { ...e, hash: sha256Hex(hashInput(e)) };
 }
 
 /** Build the next event on top of `head` (or the genesis when the log is empty). */
-export async function nextEvent<T extends EventType>(
+export function nextEvent<T extends EventType>(
   head: { seq: number; hash: string } | null,
   type: T,
   data: EventMap[T],
   actor: string,
   at: string,
-): Promise<LedgerEvent<T>> {
+): LedgerEvent<T> {
   return sealEvent({
     seq: head ? head.seq + 1 : 1,
     type,
@@ -66,13 +65,13 @@ export type ChainCheck =
   | { ok: false; brokenAt: number; reason: "sequence" | "link" | "hash" };
 
 /** Recompute every hash and every link. Any edit anywhere breaks it. */
-export async function verifyChain(events: readonly LedgerEvent[]): Promise<ChainCheck> {
+export function verifyChain(events: readonly LedgerEvent[]): ChainCheck {
   let prev = GENESIS;
   for (let i = 0; i < events.length; i++) {
     const e = events[i];
     if (e.seq !== i + 1) return { ok: false, brokenAt: e.seq, reason: "sequence" };
     if (e.prevHash !== prev) return { ok: false, brokenAt: e.seq, reason: "link" };
-    const h = await sha256Hex(hashInput(e));
+    const h = sha256Hex(hashInput(e));
     if (h !== e.hash) return { ok: false, brokenAt: e.seq, reason: "hash" };
     prev = e.hash;
   }

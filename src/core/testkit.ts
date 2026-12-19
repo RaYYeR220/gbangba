@@ -1,4 +1,5 @@
 import { nextEvent, sha256Hex } from "./ledger";
+import { hexToBytes } from "@noble/hashes/utils.js";
 import { drawOrder, drawSeed, DRAND_CHAIN } from "./draw";
 import type { BankAccount, CircleConfig, EventMap, EventType, LedgerEvent } from "./types";
 
@@ -69,21 +70,23 @@ export async function circleWith(
   }
   for (const id of opts.guarantors ?? []) {
     await b.push("guarantor.named", { memberId: id, guarantorName: `G-${id}`, relation: "brother" }, id);
-    await b.push("guarantor.accepted", { memberId: id, guarantorName: `G-${id}` }, "system");
+    await b.push("guarantor.accepted", { memberId: id, guarantorName: `G-${id}` }, `g:${id}`);
   }
   const beacon = { chain: DRAND_CHAIN, round: 34_000_000 };
   await b.push("circle.locked", { memberIds: ids, beacon }, ids[0]);
-  const randomness = opts.beaconRandomness ?? "ab".repeat(32);
-  const seed = await drawSeed(
-    ids.map((id, i) => ({ memberId: id, wordHash: "" + i })),
+  // a stand-in signature; quicknet randomness is sha256(signature)
+  const signature = opts.beaconRandomness ?? "ab".repeat(48);
+  const randomness = sha256Hex(hexToBytes(signature));
+  const seed = drawSeed(
+    ids.map((id, i) => ({ memberId: id, wordHash: sha256Hex(`word-${i}`) })),
     randomness,
   );
-  const order = await drawOrder({
+  const order = drawOrder({
     memberIds: ids,
     guaranteed: new Set(opts.guarantors ?? []),
     guaranteedSlots: config.guaranteedSlots ?? 0,
     seed,
   });
-  await b.push("draw.completed", { beacon: { ...beacon, randomness, signature: "00" }, seed, order }, "system");
+  await b.push("draw.completed", { beacon: { ...beacon, randomness, signature }, seed, order }, "system");
   return { b, ids, order };
 }

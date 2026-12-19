@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drandRoundAt, drandRoundTime, drawOrder, drawSeed, randomnessMatchesSignature, SeedStream } from "./draw";
+import { drandRoundAt, drandRoundTime, drawOrder, drawSeed, randomnessMatchesSignature, SeedStream, verifyBeacon } from "./draw";
 
 const ids = Array.from({ length: 12 }, (_, i) => `m${String(i + 1).padStart(2, "0")}`);
 
@@ -83,5 +83,15 @@ describe("drand", () => {
     };
     expect(await randomnessMatchesSignature(beacon)).toBe(true);
     expect(await randomnessMatchesSignature({ ...beacon, randomness: "00".repeat(32) })).toBe(false);
+  });
+  it("verifies the League of Entropy BLS signature, and rejects it for another round", () => {
+    const beacon = {
+      round: 34954261,
+      randomness: "bff375ae179a63136e5cc809fd0a23b8489e2308b9e99b76677c0112b82020b8",
+      signature:
+        "985317fb19f614a1142ed894d75168b127a0a139cbdb21ade67ef182c69f096127bc6b4a626c7a2c208c08addf573d59",
+    };
+    expect(verifyBeacon(beacon)).toBe(true);
+    expect(verifyBeacon({ ...beacon, round: beacon.round + 1 })).toBe(false);
   });
 });

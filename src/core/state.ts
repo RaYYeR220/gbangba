@@ -1,3 +1,4 @@
+import { drawOrder, drawSeed, randomnessMatchesSignature } from "./draw";
 import { roundDueAt, roundOpensAt } from "./schedule";
 import type {
   AnyEvent,
@@ -55,7 +56,8 @@ export interface CircleState {
   demo: boolean;
   members: Member[];
   phase: Phase;
-  locked?: { memberIds: string[]; beacon: Beacon; at: string };
+  /** `guaranteed`: members whose guarantor had accepted at lock time; this is what the draw uses */
+  locked?: { memberIds: string[]; beacon: Beacon; at: string; guaranteed: string[] };
   draw?: { beacon: BeaconValue; seed: string; order: string[]; at: string };
   /** payments[round - 1][payerId] */
   payments: Record<string, Payment>[];
@@ -77,6 +79,16 @@ const empty = (): CircleState => ({
   usedSessionIds: new Set(),
   head: null,
 });
+
+/** The actor name a guarantor signs with (from their own link). */
+export const guarantorActor = (memberId: string) => `g:${memberId}`;
+
+/** Session IDs are compared digits-only; anything that is not 30 digits is refused. */
+export function normaliseSessionId(raw: string): string {
+  const s = raw.replace(/\s+/g, "");
+  if (!/^\d{30}$/.test(s)) throw new LedgerRuleError("a NIP session ID has 30 digits");
+  return s;
+}
 
 function member(s: CircleState, id: string): Member {
   const m = s.members.find((x) => x.id === id);
@@ -150,6 +162,9 @@ export function applyEvent(s: CircleState, e: AnyEvent): CircleState {
     }
     case "guarantor.accepted": {
       const m = member(s, e.data.memberId);
+      if (e.actor !== guarantorActor(m.id) && e.actor !== "system") {
+        throw new LedgerRuleError("only the guarantor, from their own link, can accept");
+      }
       if (!m.guarantor) throw new LedgerRuleError("no guarantor was named for this member");
       if (m.guarantor.name !== e.data.guarantorName) throw new LedgerRuleError("that is not the named guarantor");
       m.guarantor.accepted = true;
@@ -162,20 +177,36 @@ export function applyEvent(s: CircleState, e: AnyEvent): CircleState {
       const ids = s.members.map((m) => m.id).sort();
       const given = [...e.data.memberIds].sort();
       if (ids.join() !== given.join()) throw new LedgerRuleError("the locked list must be exactly the joined members");
-      s.locked = { memberIds: e.data.memberIds, beacon: e.data.beacon, at: e.at };
+      s.locked = {
+        memberIds: e.data.memberIds,
+        beacon: e.data.beacon,
+        at: e.at,
+        guaranteed: s.members.filter((m) => m.guarantor?.accepted).map((m) => m.id),
+      };
       s.config = { ...s.config, size: s.members.length, guaranteedSlots: Math.min(s.config.guaranteedSlots, s.members.length) };
       s.phase = "locked";
       break;
     }
     case "draw.completed": {
       if (s.phase !== "locked" || !s.locked) throw new LedgerRuleError("lock the circle before the draw");
+      if (e.actor !== "system") throw new LedgerRuleError("the draw is computed, not chosen by a person");
       const { beacon, order } = e.data;
       if (beacon.round !== s.locked.beacon.round || beacon.chain !== s.locked.beacon.chain) {
         throw new LedgerRuleError("the draw must use the beacon round fixed at lock time");
       }
-      if ([...order].sort().join() !== [...s.locked.memberIds].sort().join()) {
-        throw new LedgerRuleError("the order must contain every member exactly once");
-      }
+      if (!randomnessMatchesSignature(beacon)) throw new LedgerRuleError("the beacon randomness does not match its signature");
+      const seed = drawSeed(
+        s.members.map((m) => ({ memberId: m.id, wordHash: m.wordHash })),
+        beacon.randomness,
+      );
+      if (seed !== e.data.seed) throw new LedgerRuleError("the seed does not follow from the members' words and the beacon");
+      const expected = drawOrder({
+        memberIds: s.locked.memberIds,
+        guaranteed: new Set(s.locked.guaranteed),
+        guaranteedSlots: s.config.guaranteedSlots,
+        seed,
+      });
+      if (expected.join() !== order.join()) throw new LedgerRuleError("the order does not follow from the seed");
       s.draw = { beacon, seed: e.data.seed, order, at: e.at };
       s.payments = order.map((recipientId) => {
         const round: Record<string, Payment> = {};
@@ -199,9 +230,11 @@ export function applyEvent(s: CircleState, e: AnyEvent): CircleState {
       if (e.actor === recipient) throw new LedgerRuleError("the recipient cannot mark a payment to themself");
       if (p.status === "confirmed") throw new LedgerRuleError("this payment is already confirmed");
       if (!(e.data.amount > 0)) throw new LedgerRuleError("the amount must be above zero");
-      if (e.data.sessionId) {
-        if (s.usedSessionIds.has(e.data.sessionId)) throw new LedgerRuleError("this transfer receipt was already used in this circle");
-        s.usedSessionIds.add(e.data.sessionId);
+      let sessionId: string | undefined;
+      if (e.data.sessionId !== undefined) {
+        sessionId = normaliseSessionId(e.data.sessionId);
+        if (s.usedSessionIds.has(sessionId)) throw new LedgerRuleError("this transfer receipt was already used in this circle");
+        s.usedSessionIds.add(sessionId);
       }
       Object.assign(p, {
         status: "claimed" as const,
@@ -209,7 +242,7 @@ export function applyEvent(s: CircleState, e: AnyEvent): CircleState {
         paidBy: e.data.paidBy ?? "self",
         claimedAt: e.at,
         claimSeq: e.seq,
-        sessionId: e.data.sessionId,
+        sessionId,
         receipt: e.data.receipt,
         note: e.data.note,
         source: e.data.source ?? "app",
@@ -237,6 +270,9 @@ export function applyEvent(s: CircleState, e: AnyEvent): CircleState {
     }
     case "guarantor.called": {
       const m = member(s, e.data.memberId);
+      if (e.actor !== recipientOf(s, e.data.round) && e.actor !== s.organiserId && e.actor !== "system") {
+        throw new LedgerRuleError("only the round's recipient or the organiser calls a guarantor");
+      }
       if (!m.guarantor?.accepted) throw new LedgerRuleError("this member has no accepted guarantor");
       const p = payment(s, e.data.round, m.id);
       if (p.status === "confirmed") throw new LedgerRuleError("this payment is already settled");

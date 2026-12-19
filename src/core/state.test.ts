@@ -130,3 +130,55 @@ describe("exposure and lateness", () => {
     expect(v.rounds[0].potAmount).toBe(5 * 50_000);
   });
 });
+
+describe("rules that keep people honest", () => {
+  it("refuses a draw order someone picked by hand", async () => {
+    const { b } = await circleWith(names);
+    const drawIdx = b.events.findIndex((e) => e.type === "draw.completed");
+    const before = b.events.slice(0, drawIdx);
+    const real = b.events[drawIdx] as unknown as { data: { order: string[] } };
+    const handPicked = { ...real.data, order: [...real.data.order].reverse() };
+    const forged = nextEvent({ seq: before.at(-1)!.seq, hash: before.at(-1)!.hash }, "draw.completed", handPicked as never, "system", "2026-11-03T00:00:00Z");
+    expect(() => wouldAccept(before, forged)).toThrow(/does not follow from the seed/);
+    const byPerson = nextEvent({ seq: before.at(-1)!.seq, hash: before.at(-1)!.hash }, "draw.completed", real.data as never, "m1", "2026-11-03T00:00:00Z");
+    expect(() => wouldAccept(before, byPerson)).toThrow(/computed/);
+  });
+
+  it("refuses a beacon whose randomness is not the hash of its signature", async () => {
+    const { b } = await circleWith(names);
+    const drawIdx = b.events.findIndex((e) => e.type === "draw.completed");
+    const before = b.events.slice(0, drawIdx);
+    const real = b.events[drawIdx] as unknown as { data: { beacon: { randomness: string } } };
+    const bad = { ...real.data, beacon: { ...real.data.beacon, randomness: "00".repeat(32) } };
+    const e = nextEvent({ seq: before.at(-1)!.seq, hash: before.at(-1)!.hash }, "draw.completed", bad as never, "system", "2026-11-03T00:00:00Z");
+    expect(() => wouldAccept(before, e)).toThrow(/signature/);
+  });
+
+  it("only the guarantor can accept, from their own link", async () => {
+    const { b } = await circleWith(names);
+    // a fresh circle still gathering
+    const g = b.events.slice(0, 1 + names.length);
+    const named = nextEvent({ seq: g.at(-1)!.seq, hash: g.at(-1)!.hash }, "guarantor.named", { memberId: "m2", guarantorName: "Sister", relation: "sister" }, "m2", "2026-11-02T09:00:00Z");
+    const after = [...g, named];
+    const selfAccept = nextEvent({ seq: named.seq, hash: named.hash }, "guarantor.accepted", { memberId: "m2", guarantorName: "Sister" }, "m2", "2026-11-02T09:01:00Z");
+    expect(() => wouldAccept(after, selfAccept)).toThrow(/only the guarantor/);
+    const real = nextEvent({ seq: named.seq, hash: named.hash }, "guarantor.accepted", { memberId: "m2", guarantorName: "Sister" }, "g:m2", "2026-11-02T09:01:00Z");
+    expect(() => wouldAccept(after, real)).not.toThrow();
+  });
+
+  it("normalises session IDs, so spaces cannot sneak a reused receipt past the check", async () => {
+    const { b, order } = await circleWith(names);
+    await b.push("payment.claimed", { round: 1, payerId: order[1], amount: 50_000, sessionId: "000013261107101500123456789012" }, order[1]);
+    const spaced = nextEvent(b.head, "payment.claimed", { round: 1, payerId: order[2], amount: 50_000, sessionId: "000013 261107101500 123456789012" }, order[2], "2026-11-07T11:00:00Z");
+    expect(() => wouldAccept(b.events, spaced)).toThrow(/already used/);
+    const short = nextEvent(b.head, "payment.claimed", { round: 1, payerId: order[2], amount: 50_000, sessionId: "12345" }, order[2], "2026-11-07T11:00:00Z");
+    expect(() => wouldAccept(b.events, short)).toThrow(/30 digits/);
+  });
+
+  it("only the round's recipient or the organiser calls a guarantor", async () => {
+    const { b, order } = await circleWith(names, { guaranteedSlots: 1 }, { guarantors: ["m3"] });
+    const stranger = order.find((id) => id !== order[1] && id !== "m1" && id !== "m3")!;
+    const call = nextEvent(b.head, "guarantor.called", { round: 2, memberId: "m3" }, stranger, "2026-11-20T00:00:00Z");
+    expect(() => wouldAccept(b.events, call)).toThrow(/recipient or the organiser/);
+  });
+});
