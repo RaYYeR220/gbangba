@@ -61,7 +61,7 @@ pnpm verify https://gbangba.vercel.app/c/oja-oba-demo
 PASS  hash chain  (108 entries, head 8a8b·e297)
 PASS  every entry obeys the circle's rules
 PASS  drand beacon signature (League of Entropy, quicknet)  (round 33993395)
-PASS  beacon round is the one fixed at lock time
+PASS  beacon round was fixed at lock, before it was published  (9 s ahead)
 PASS  seed follows from members' words + beacon
 PASS  payout order follows from the seed
 paid directly member to member: ₦820,000 · held in the middle: ₦0
@@ -106,7 +106,7 @@ pnpm test
 - **Gbangba does not move or verify money.** The collector's ✓✓ is what settles a payment. Receipt checks catch common fakes (wrong account, wrong amount, a reused or re-dated receipt); a carefully forged receipt can still pass them.
 - **A phone only catches a rewrite of what it already saw.** A member who never opened the board has no copy to compare. The record is also not anchored anywhere public yet.
 - **A private circle's link is its key.** Anyone holding a member's personal link acts as that member.
-- **Guarantors are a promise, not escrow.** Gbangba records the promise and the call; it cannot force anyone to pay.
+- **Guarantors are a promise, not escrow.** Gbangba records the promise and the call; it cannot force anyone to pay. A guarantor link opened in the member's own browser is refused, but a member with a second phone could accept their own guarantee: the group sees the guarantor's name and relation on the record and should check it.
 - **The demo group is fictional.** Its account numbers start with 00000 and are not real accounts.
 - **The import eval uses chats we wrote** with planted problems; real chats are messier.
 

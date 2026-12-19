@@ -103,6 +103,8 @@ export async function rewriteHistory(circleId: string, seq: number, mutate: (e: 
   await db().begin(async (tx) => {
     const [c] = await tx<CircleRow[]>`select * from circles where id = ${circleId} for update`;
     if (!c?.demo) throw new LedgerRuleError("history can only be rewritten in the demo circle");
+    const already = await tx`select 1 from demo_originals where circle_id = ${circleId} limit 1`;
+    if (already.length) throw new LedgerRuleError("history was already rewritten here; undo it first");
     // keep the honest version once, so the demo can be undone
     await tx`insert into demo_originals (circle_id, seq, body, hash)
              select circle_id, seq, body, hash from events where circle_id = ${circleId}

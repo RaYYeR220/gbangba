@@ -1,4 +1,4 @@
-import { beaconRandomness, drawOrder, drawSeed, verifyBeacon } from "./draw";
+import { beaconRandomness, drandRoundTime, drawOrder, drawSeed, verifyBeacon } from "./draw";
 import { roundDueAt, roundOpensAt } from "./schedule";
 import type {
   AnyEvent,
@@ -63,7 +63,8 @@ export interface CircleState {
   payments: Record<string, Payment>[];
   guarantorCalls: { round: number; memberId: string; at: string }[];
   imports: { messages: number; payments: number; issues: number; at: string }[];
-  usedSessionIds: Set<string>;
+  /** NIP session ID → the payment ("round:payerId") it was first shown for */
+  usedSessionIds: Map<string, string>;
   head: { seq: number; hash: string } | null;
 }
 
@@ -76,7 +77,7 @@ const empty = (): CircleState => ({
   payments: [],
   guarantorCalls: [],
   imports: [],
-  usedSessionIds: new Set(),
+  usedSessionIds: new Map(),
   head: null,
 });
 
@@ -157,6 +158,8 @@ export function applyEvent(s: CircleState, e: AnyEvent): CircleState {
     case "guarantor.named": {
       const m = member(s, e.data.memberId);
       if (e.actor !== m.id) throw new LedgerRuleError("members name their own guarantor");
+      // after the lock a guarantee is part of the deal: nobody can swap theirs out once they hold an early turn
+      if (s.phase !== "gathering") throw new LedgerRuleError("guarantors are fixed once the list is locked");
       m.guarantor = { name: e.data.guarantorName, relation: e.data.relation, accepted: false, phoneLast4: e.data.phoneLast4 };
       break;
     }
@@ -177,6 +180,10 @@ export function applyEvent(s: CircleState, e: AnyEvent): CircleState {
       const ids = s.members.map((m) => m.id).sort();
       const given = [...e.data.memberIds].sort();
       if (ids.join() !== given.join()) throw new LedgerRuleError("the locked list must be exactly the joined members");
+      // the beacon round must still be in the future when the list is locked, so nobody can know its value yet
+      if (drandRoundTime(e.data.beacon.round) * 1000 <= Date.parse(e.at)) {
+        throw new LedgerRuleError("the draw must use a beacon round that has not happened yet");
+      }
       s.locked = {
         memberIds: e.data.memberIds,
         beacon: e.data.beacon,
@@ -235,8 +242,11 @@ export function applyEvent(s: CircleState, e: AnyEvent): CircleState {
       let sessionId: string | undefined;
       if (e.data.sessionId !== undefined) {
         sessionId = normaliseSessionId(e.data.sessionId);
-        if (s.usedSessionIds.has(sessionId)) throw new LedgerRuleError("this transfer receipt was already used in this circle");
-        s.usedSessionIds.add(sessionId);
+        const owner = s.usedSessionIds.get(sessionId);
+        const self = `${e.data.round}:${e.data.payerId}`;
+        // the same transfer may be shown again for the same payment (after a dispute), never for another one
+        if (owner && owner !== self) throw new LedgerRuleError("this transfer receipt was already used in this circle");
+        s.usedSessionIds.set(sessionId, self);
       }
       Object.assign(p, {
         status: "claimed" as const,

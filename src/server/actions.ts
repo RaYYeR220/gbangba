@@ -7,7 +7,7 @@ import { beaconForRound, latestBeacon } from "./drand";
 import { db } from "./db";
 import { forbidden, HttpError, notFound, unauthorized } from "./http";
 import { canonical, sha256Hex } from "@/core/ledger";
-import { beaconRandomness, DRAND_CHAIN, drawOrder, drawSeed, verifyBeacon } from "@/core/draw";
+import { beaconRandomness, DRAND_CHAIN, drandRoundAt, drawOrder, drawSeed, verifyBeacon } from "@/core/draw";
 import { describe as view, guarantorActor, LedgerRuleError, recipientOf, type CircleState } from "@/core/state";
 import { roundOpensAt } from "@/core/schedule";
 import { checkReceipt } from "@/core/receipt";
@@ -151,9 +151,11 @@ export async function lockCircle(circleId: string) {
   const a = await requireActor(circleId);
   if (a.role !== "organiser") throw forbidden("Only the organiser locks the circle.");
   const latest = await latestBeacon();
+  // a lagging relay could report an old round; never lock onto one that is already public
+  const nowRound = drandRoundAt(Math.floor(Date.now() / 1000));
   const { event } = await append(circleId, (s) => ({
     type: "circle.locked",
-    data: { memberIds: s.members.map((m) => m.id), beacon: { chain: DRAND_CHAIN, round: latest.round + 3 } },
+    data: { memberIds: s.members.map((m) => m.id), beacon: { chain: DRAND_CHAIN, round: Math.max(latest.round, nowRound) + 3 } },
     actor: a.subject,
   }));
   return { beaconRound: (event.data as { beacon: { round: number } }).beacon.round };
@@ -200,7 +202,8 @@ export async function storeReceiptCheck(
     recipient: recipient.account,
     opensAt: roundOpensAt(state.config.startDate, state.config.frequency, round),
     nowIso: new Date().toISOString(),
-    usedSessionIds: state.usedSessionIds,
+    // a receipt already shown for this same payment (before a dispute) is not a reuse
+    usedSessionIds: new Set([...state.usedSessionIds].filter(([, owner]) => owner !== `${round}:${payerId}`).map(([sid]) => sid)),
   });
   const summary: ReceiptSummary = { ...checked, imageSha256 };
   const id = rid();

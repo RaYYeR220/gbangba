@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { verifyChain, type ChainCheck } from "@/core/ledger";
+import { hashInput, sha256Hex, verifyChain, type ChainCheck } from "@/core/ledger";
+import { DEMO_ID } from "@/server/demo/people";
 import { buildState, describe, type CircleView } from "@/core/state";
 import type { LedgerEvent } from "@/core/types";
 
@@ -54,12 +55,16 @@ function saveCopy(id: string, events: LedgerEvent[]) {
   }
 }
 
+/**
+ * Entries this phone saw that now read differently. The server's entry is re-hashed here rather than
+ * trusting its stored hash field, so an edit that kept the old hash is caught too.
+ */
 function findRewrites(copy: LedgerEvent[] | null, server: LedgerEvent[]): Rewrite[] {
   if (!copy) return [];
   const out: Rewrite[] = [];
   for (const before of copy) {
     const after = server[before.seq - 1];
-    if (!after || after.hash !== before.hash) out.push({ seq: before.seq, before, after });
+    if (!after || after.hash !== before.hash || sha256Hex(hashInput(after)) !== before.hash) out.push({ seq: before.seq, before, after });
   }
   return out;
 }
@@ -82,9 +87,11 @@ export function useCircle(id: string, pollMs = 5000): CircleData {
     (server: LedgerEvent[]) => {
       eventsRef.current = server;
       setEvents(server);
+      // the shared showcase is rebuilt daily for everyone, so it isn't compared with an old copy
+      if (id === DEMO_ID) return;
       const found = findRewrites(loadCopy(id), server);
       setRewrites(found);
-      // only extend the phone's copy when nothing it saw has changed
+      // only extend the phone's copy when nothing it saw has changed and the chain holds
       if (found.length === 0 && verifyChain(server).ok) saveCopy(id, server);
     },
     [id],

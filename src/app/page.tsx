@@ -255,7 +255,7 @@ export default async function Home() {
               <span className="lp-acc">PASS</span> drand beacon signature (round {d.drandRound})
             </div>
             <div>
-              <span className="lp-acc">PASS</span> beacon round fixed at lock time
+              <span className="lp-acc">PASS</span> beacon round fixed before it was published
             </div>
             <div>
               <span className="lp-acc">PASS</span> seed follows from words + beacon

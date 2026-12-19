@@ -13,7 +13,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { compareWithMemory, verifyChain, fingerprint } from "../src/core/ledger";
-import { beaconRandomness, drawOrder, drawSeed, verifyBeacon } from "../src/core/draw";
+import { beaconRandomness, drandRoundTime, drawOrder, drawSeed, verifyBeacon } from "../src/core/draw";
 import { buildState, describe } from "../src/core/state";
 import { naira } from "../src/core/format";
 import type { LedgerEvent } from "../src/core/types";
@@ -75,7 +75,8 @@ async function main() {
   if (state?.draw && state.locked) {
     const b = state.draw.beacon;
     ok("drand beacon signature (League of Entropy, quicknet)", verifyBeacon(b), `round ${b.round}`);
-    ok("beacon round is the one fixed at lock time", b.round === state.locked.beacon.round);
+    const lead = (drandRoundTime(b.round) * 1000 - Date.parse(state.locked.at)) / 1000;
+    ok("beacon round was fixed at lock, before it was published", b.round === state.locked.beacon.round && lead > 0, `${lead.toFixed(0)} s ahead`);
     const seed = drawSeed(state.members.map((m) => ({ memberId: m.id, wordHash: m.wordHash })), beaconRandomness(b.signature));
     ok("seed follows from members' words + beacon", seed === state.draw.seed);
     const order = drawOrder({ memberIds: state.locked.memberIds, guaranteed: new Set(state.locked.guaranteed), guaranteedSlots: state.config.guaranteedSlots, seed });

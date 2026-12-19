@@ -186,3 +186,33 @@ describe("rules that keep people honest", () => {
     expect(() => wouldAccept(b.events, call)).toThrow(/recipient or the organiser/);
   });
 });
+
+describe("rules found in review", () => {
+  it("nobody can swap their guarantor after the lock (an early collector can't drop their cover)", async () => {
+    const { b, order } = await circleWith(names, { guaranteedSlots: 1 }, { guarantors: ["m2"] });
+    expect(order[0]).toBe("m2");
+    const swap = nextEvent(b.head, "guarantor.named", { memberId: "m2", guarantorName: "Nobody", relation: "friend" }, "m2", "2026-11-10T00:00:00Z");
+    expect(() => wouldAccept(b.events, swap)).toThrow(/fixed once the list is locked/);
+  });
+
+  it("refuses to lock onto a beacon round that is already public", async () => {
+    const { b, ids } = await circleWith(names);
+    const gathered = b.events.slice(0, 1 + names.length);
+    const head = { seq: gathered.at(-1)!.seq, hash: gathered.at(-1)!.hash };
+    // lock "now" (Dec 2026) on a round from 2025: its value is already known
+    const stale = nextEvent(head, "circle.locked", { memberIds: ids, beacon: { chain: "x", round: 20_000_000 } }, ids[0], "2026-12-19T12:00:00Z");
+    expect(() => wouldAccept(gathered, stale)).toThrow(/not happened yet/);
+  });
+
+  it("lets the payer show the same receipt again for the same payment after a dispute, never for another payment", async () => {
+    const { b, order } = await circleWith(names);
+    const [recipient, payer, other] = order;
+    const sid = "000013261107101500123456789012";
+    await b.push("payment.claimed", { round: 1, payerId: payer, amount: 50_000, sessionId: sid }, payer);
+    await b.push("payment.disputed", { round: 1, payerId: payer, reason: "Not seen" }, recipient);
+    const again = nextEvent(b.head, "payment.claimed", { round: 1, payerId: payer, amount: 50_000, sessionId: sid }, payer, "2026-11-07T12:00:00Z");
+    expect(() => wouldAccept(b.events, again)).not.toThrow();
+    const stolen = nextEvent(b.head, "payment.claimed", { round: 1, payerId: other, amount: 50_000, sessionId: sid }, other, "2026-11-07T12:00:00Z");
+    expect(() => wouldAccept(b.events, stolen)).toThrow(/already used/);
+  });
+});

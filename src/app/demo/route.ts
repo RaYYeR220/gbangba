@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { forkDemo } from "@/server/demo/seed";
 import { demoToken, rememberToken } from "@/server/auth";
-import { limit, RateLimited } from "@/server/ratelimit";
+import { DailyCapReached, limit, RateLimited } from "@/server/ratelimit";
 
 export const maxDuration = 60;
 
@@ -10,7 +10,8 @@ export async function GET(req: Request) {
   try {
     await limit(req, "demo");
   } catch (e) {
-    if (e instanceof RateLimited) return NextResponse.redirect(new URL("/c/oja-oba-demo", req.url));
+    // too many copies made: show the shared, read-only group instead of an error
+    if (e instanceof RateLimited || e instanceof DailyCapReached) return NextResponse.redirect(new URL("/c/oja-oba-demo", req.url));
     throw e;
   }
   const { id, cast } = await forkDemo();

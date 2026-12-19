@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { verifyChain, fingerprint, canonical } from "@/core/ledger";
-import { beaconRandomness, drawOrder, drawSeed, verifyBeacon } from "@/core/draw";
+import { beaconRandomness, drandRoundTime, drawOrder, drawSeed, verifyBeacon } from "@/core/draw";
 import { buildState, describe } from "@/core/state";
 import { naira } from "@/core/format";
 import type { LedgerEvent } from "@/core/types";
@@ -80,8 +80,8 @@ export function VerifyRecord({ circleId }: { circleId: string }) {
         push({
           label: "The beacon round was fixed before it existed",
           proves: "When the list was locked, that round was still seconds in the future.",
-          pass: b.round === state.locked.beacon.round,
-          detail: `locked for round ${state.locked.beacon.round}`,
+          pass: b.round === state.locked.beacon.round && drandRoundTime(b.round) * 1000 > Date.parse(state.locked.at),
+          detail: `list locked ${Math.round((drandRoundTime(b.round) * 1000 - Date.parse(state.locked.at)) / 1000)} s before round ${b.round} was published`,
         });
         const seed = drawSeed(state.members.map((m) => ({ memberId: m.id, wordHash: m.wordHash })), beaconRandomness(b.signature));
         const order = drawOrder({ memberIds: state.locked.memberIds, guaranteed: new Set(state.locked.guaranteed), guaranteedSlots: state.config.guaranteedSlots, seed });

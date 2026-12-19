@@ -253,7 +253,12 @@ export async function askAkowe(
         /* empty args */
       }
       used.push(call.function.name);
-      const result = runTool(full, call.function.name, args, proposals);
+      let result: unknown;
+      try {
+        result = runTool(full, call.function.name, args, proposals);
+      } catch (err) {
+        result = { ok: false, why: err instanceof Error ? err.message : "that did not work" };
+      }
       messages.push({ role: "tool", tool_call_id: call.id, name: call.function.name, content: JSON.stringify(result) });
     }
   }

@@ -30,6 +30,15 @@ export function Board({ circleId }: { circleId: string }) {
   const [demoBusy, setDemoBusy] = useState<string | null>(null);
   // read once on the client; the first server render shows the loading state, so nothing mismatches
   const [invite] = useState<string | null>(() => (typeof window === "undefined" ? null : localStorage.getItem(`gb:invite:${circleId}`)));
+  const [linkNote] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    const k = new URLSearchParams(location.search).get("link");
+    return k === "own-guarantor"
+      ? "That is your guarantor's link. It has to be opened on their phone, not yours; send it to them on WhatsApp."
+      : k === "invalid"
+        ? "That personal link is not valid for this circle."
+        : null;
+  });
   const [personal, setPersonal] = useState<string | null>(() =>
     typeof window === "undefined" || localStorage.getItem(`gb:link-saved:${circleId}`) ? null : localStorage.getItem(`gb:link:${circleId}`),
   );
@@ -104,7 +113,8 @@ export function Board({ circleId }: { circleId: string }) {
   }
   const s = v.state;
   const head = c.events.at(-1)!;
-  const chipState = c.rewrites.length ? "rewritten" : c.chain?.ok ? "match" : "unknown";
+  const chipState = c.chain && !c.chain.ok ? "broken" : c.rewrites.length ? "rewritten" : "match";
+  const privateDemo = s.demo && circleId !== DEMO_ID;
   const meName = s.members.find((m) => m.id === c.me?.subject)?.name;
   const guarantorFor = c.me?.role === "guarantor" ? s.members.find((m) => m.id === c.me!.subject.slice(2)) : undefined;
 
@@ -182,6 +192,7 @@ export function Board({ circleId }: { circleId: string }) {
       )}
 
       <div className="mb-4 space-y-4">
+        {linkNote && <p className="rounded-[var(--radius-md)] border border-warn/40 bg-warn-soft px-4 py-3 text-[15px] text-warn">{linkNote}</p>}
         {personal && (
           <Card tone="accent">
             <Eyebrow>Keep your personal link</Eyebrow>
@@ -207,7 +218,15 @@ export function Board({ circleId }: { circleId: string }) {
             </div>
           </Card>
         )}
-        <RewriteBanner rewrites={c.rewrites} view={v} demo={s.demo} onRestore={() => demoAction("restore")} onAccept={c.acceptRecord} />
+        {c.chain && !c.chain.ok && (
+          <section role="alert" className="rise rounded-[var(--radius-lg)] border border-bad/50 bg-bad-soft p-4 sm:p-5">
+            <div className="mb-1 text-[12px] font-semibold uppercase tracking-[0.08em] text-bad">The record is broken</div>
+            <p className="text-[15px]">
+              Entry #{c.chain.brokenAt} doesn&apos;t match its own seal ({c.chain.reason}). Someone changed the record without re-sealing it. Don&apos;t rely on this board until the group has checked it; this phone keeps the last good copy it saw.
+            </p>
+          </section>
+        )}
+        <RewriteBanner rewrites={c.rewrites} view={v} demo={privateDemo} onRestore={() => demoAction("restore")} onAccept={c.acceptRecord} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">

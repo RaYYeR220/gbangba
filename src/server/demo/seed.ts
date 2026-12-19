@@ -228,6 +228,8 @@ export async function seedDemo(id: string = DEMO_ID, nowMs = Date.now()) {
   const { events, cast } = await buildDemoLog(nowMs);
   const sql = db();
   await sql.begin(async (tx) => {
+    // one re-seed at a time per group: a second request waits, then replaces the first cleanly
+    await tx`select pg_advisory_xact_lock(hashtext(${"seed:" + id}))`;
     await tx`delete from circles where id = ${id}`;
     await tx`insert into circles (id, name, demo, head_seq, head_hash, invite_hash)
              values (${id}, ${"Oja-Oba Traders Ajo"}, true, ${events.length}, ${events.at(-1)!.hash}, ${sha256Hex("demo-invite-disabled")})`;
@@ -253,7 +255,13 @@ export async function demoCast(id: string = DEMO_ID): Promise<(DemoCast & { seed
 export async function ensureDemo(): Promise<DemoCast> {
   const cast = await demoCast(DEMO_ID);
   if (cast && Date.now() - cast.seededAt.getTime() < DAY) return cast;
-  return seedDemo(DEMO_ID);
+  try {
+    return await seedDemo(DEMO_ID);
+  } catch (e) {
+    // drand or the database hiccupped: yesterday's showcase is better than an error page
+    if (cast) return cast;
+    throw e;
+  }
 }
 
 /** A private copy of the demo group for one visitor, so nobody's clicks change anyone else's demo. */

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { LedgerRuleError } from "@/core/state";
 import { AIUnavailable } from "./venice";
-import { RateLimited } from "./ratelimit";
+import { DailyCapReached, RateLimited } from "./ratelimit";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -25,6 +25,7 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<unknown>
       if (e instanceof HttpError) return NextResponse.json({ error: e.message }, { status: e.status });
       if (e instanceof LedgerRuleError) return NextResponse.json({ error: e.message, rule: true }, { status: 409 });
       if (e instanceof ZodError) return NextResponse.json({ error: e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") }, { status: 400 });
+      if (e instanceof DailyCapReached) return NextResponse.json({ error: "Akọ̀wé has answered all it can for today. The board still works; try Akọ̀wé again tomorrow." }, { status: 429 });
       if (e instanceof RateLimited) return NextResponse.json({ error: "Akọ̀wé needs a short break. Try again in a while." }, { status: 429 });
       if (e instanceof AIUnavailable) return NextResponse.json({ error: "Akọ̀wé could not answer just now. Nothing was changed.", detail: e.message }, { status: 503 });
       console.error(e);

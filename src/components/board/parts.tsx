@@ -85,19 +85,20 @@ export function RollingText({ text, className }: { text: string; className?: str
   );
 }
 
-export function FingerprintChip({ hash, state }: { hash: string; state: "match" | "new" | "rewritten" | "unknown" }) {
+export function FingerprintChip({ hash, state }: { hash: string; state: "match" | "new" | "rewritten" | "broken" | "unknown" }) {
   const tone =
-    state === "rewritten"
+    state === "rewritten" || state === "broken"
       ? "border-bad/40 bg-bad-soft text-bad"
       : state === "match"
         ? "border-line bg-card text-ink"
         : "border-line bg-card text-ink";
-  const note = state === "rewritten" ? "changed since this phone last looked" : state === "match" ? "matches this phone ✓" : "saved on this phone";
+  const note =
+    state === "broken" ? "broken: an entry doesn't match its seal" : state === "rewritten" ? "changed since this phone last looked" : state === "match" ? "matches this phone ✓" : "saved on this phone";
   return (
     <span className={cx("inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[13px]", tone)}>
       <span className="text-muted">record</span>
       <RollingText text={fingerprint(hash)} className="font-mono text-[13px]" />
-      <span className={state === "rewritten" ? "font-medium" : "text-muted"}>· {note}</span>
+      <span className={state === "rewritten" || state === "broken" ? "font-medium" : "text-muted"}>· {note}</span>
     </span>
   );
 }
