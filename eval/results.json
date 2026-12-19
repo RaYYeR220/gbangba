@@ -1,0 +1,99 @@
+{
+  "ranAt": "2026-12-19T08:20:34.483Z",
+  "total": {
+    "planted": 16,
+    "akowe": {
+      "found": 16,
+      "foundExactKind": 16,
+      "falsePositives": 0
+    },
+    "keywords": {
+      "found": 13,
+      "foundExactKind": 10,
+      "falsePositives": 55
+    },
+    "medianSeconds": 5.926
+  },
+  "rows": [
+    {
+      "chat": "01-ilorin-road.txt",
+      "akowe": {
+        "expected": 5,
+        "hits": 5,
+        "hitsStrict": 5,
+        "falsePos": 0
+      },
+      "baseline": {
+        "expected": 5,
+        "hits": 5,
+        "hitsStrict": 4,
+        "falsePos": 19
+      },
+      "seconds": 7.981
+    },
+    {
+      "chat": "02-kano-traders.txt",
+      "akowe": {
+        "expected": 3,
+        "hits": 3,
+        "hitsStrict": 3,
+        "falsePos": 0
+      },
+      "baseline": {
+        "expected": 3,
+        "hits": 1,
+        "hitsStrict": 1,
+        "falsePos": 11
+      },
+      "seconds": 5.128
+    },
+    {
+      "chat": "03-ibadan-aso-ebi.txt",
+      "akowe": {
+        "expected": 3,
+        "hits": 3,
+        "hitsStrict": 3,
+        "falsePos": 0
+      },
+      "baseline": {
+        "expected": 3,
+        "hits": 2,
+        "hitsStrict": 1,
+        "falsePos": 16
+      },
+      "seconds": 6.604
+    },
+    {
+      "chat": "04-onitsha-daily.txt",
+      "akowe": {
+        "expected": 3,
+        "hits": 3,
+        "hitsStrict": 3,
+        "falsePos": 0
+      },
+      "baseline": {
+        "expected": 3,
+        "hits": 3,
+        "hitsStrict": 2,
+        "falsePos": 8
+      },
+      "seconds": 5.926
+    },
+    {
+      "chat": "05-lagos-office.txt",
+      "akowe": {
+        "expected": 2,
+        "hits": 2,
+        "hitsStrict": 2,
+        "falsePos": 0
+      },
+      "baseline": {
+        "expected": 2,
+        "hits": 2,
+        "hitsStrict": 2,
+        "falsePos": 1
+      },
+      "seconds": 4.29
+    }
+  ]
+}

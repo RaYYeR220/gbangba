@@ -1,0 +1,29 @@
+{
+  "_note": "Planted problems per chat (fictional chats). kind/round/member must match the report. 'unconfirmed' = the payer says paid but the collector never wrote that it arrived.",
+  "01-ilorin-road.txt": [
+    { "kind": "unconfirmed", "round": 2, "member": "Amaka" },
+    { "kind": "duplicate", "round": 3, "member": "Bayo" },
+    { "kind": "amount", "round": 3, "member": "Kemi" },
+    { "kind": "unconfirmed", "round": 4, "member": "Bayo" },
+    { "kind": "missing", "round": 5, "member": "Bayo" }
+  ],
+  "02-kano-traders.txt": [
+    { "kind": "duplicate", "round": 1, "member": "Sani" },
+    { "kind": "missing", "round": 2, "member": "Musa" },
+    { "kind": "amount", "round": 3, "member": "Fatima" }
+  ],
+  "03-ibadan-aso-ebi.txt": [
+    { "kind": "unconfirmed", "round": 1, "member": "Iya Funke" },
+    { "kind": "duplicate", "round": 2, "member": "Bisi" },
+    { "kind": "missing", "round": 3, "member": "Bisi" }
+  ],
+  "04-onitsha-daily.txt": [
+    { "kind": "amount", "round": 2, "member": "Obinna" },
+    { "kind": "unconfirmed", "round": 2, "member": "Ijeoma" },
+    { "kind": "missing", "round": 3, "member": "Emeka" }
+  ],
+  "05-lagos-office.txt": [
+    { "kind": "missing", "round": 2, "member": "Ifeanyi" },
+    { "kind": "duplicate", "round": 3, "member": "Ada" }
+  ]
+}

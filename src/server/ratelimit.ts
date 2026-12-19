@@ -12,6 +12,8 @@ export class RateLimited extends Error {
 export const LIMITS = { akowe: 40, voice: 20, speak: 20, receipt: 20, alert: 30, import: 6 } as const;
 
 export async function limit(req: Request, kind: keyof typeof LIMITS) {
+  // local development (and the eval scripts that run against it) is not metered
+  if (process.env.NODE_ENV === "development") return;
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "local";
   const day = new Date().toISOString().slice(0, 10);
   const bucket = sha256Hex(`${process.env.SESSION_SECRET}:${day}:${ip}`).slice(0, 24);
