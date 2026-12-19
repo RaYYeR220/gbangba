@@ -9,7 +9,7 @@ export class RateLimited extends Error {
 }
 
 /** Hourly caps per visitor on the paid model calls. Visitors are a salted hash, never a stored IP. */
-export const LIMITS = { akowe: 40, voice: 20, speak: 20, receipt: 20, alert: 30, import: 6 } as const;
+export const LIMITS = { akowe: 40, voice: 20, speak: 20, receipt: 20, alert: 30, import: 6, demo: 20 } as const;
 
 export async function limit(req: Request, kind: keyof typeof LIMITS) {
   // local development (and the eval scripts that run against it) is not metered

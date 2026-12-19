@@ -1,6 +1,9 @@
 import "server-only";
 import { db } from "../db";
-import { demoToken, issueToken } from "../auth";
+import { demoToken } from "../auth";
+import { customAlphabet } from "nanoid";
+
+const forkSuffix = customAlphabet("23456789abcdefghjkmnpqrstuvwxyz", 10);
 import { beaconForRound } from "../drand";
 import { DEMO_ID, PEOPLE, accountNameOf } from "./people";
 import { canonical, nextEvent, sha256Hex } from "@/core/ledger";
@@ -220,37 +223,48 @@ export async function buildDemoLog(nowMs = Date.now()): Promise<{ events: Ledger
   return { events: log.events, cast: { round: r5, recipientId: recipient5, payerId: judge, organiserId: organiser.id } };
 }
 
-/** (Re)create the demo group, its personas' links, and forget any earlier rewrite. */
-export async function seedDemo(nowMs = Date.now()) {
+/** (Re)create a demo group under `id`, with its personas' links; any earlier rewrite is gone with it. */
+export async function seedDemo(id: string = DEMO_ID, nowMs = Date.now()) {
   const { events, cast } = await buildDemoLog(nowMs);
   const sql = db();
   await sql.begin(async (tx) => {
-    await tx`delete from circles where id = ${DEMO_ID}`;
+    await tx`delete from circles where id = ${id}`;
     await tx`insert into circles (id, name, demo, head_seq, head_hash, invite_hash)
-             values (${DEMO_ID}, ${"Oja-Oba Traders Ajo"}, true, ${events.length}, ${events.at(-1)!.hash}, ${sha256Hex("demo-invite-disabled")})`;
-    const rows = events.map((e) => ({ circle_id: DEMO_ID, seq: e.seq, type: e.type, body: canonical(e), hash: e.hash }));
+             values (${id}, ${"Oja-Oba Traders Ajo"}, true, ${events.length}, ${events.at(-1)!.hash}, ${sha256Hex("demo-invite-disabled")})`;
+    const rows = events.map((e) => ({ circle_id: id, seq: e.seq, type: e.type, body: canonical(e), hash: e.hash }));
     await tx`insert into events ${tx(rows, "circle_id", "seq", "type", "body", "hash")}`;
+    const tokens = PEOPLE.flatMap((p) => [
+      { token_hash: sha256Hex(demoToken(id, p.id)), circle_id: id, subject: p.id, role: p.id === cast.organiserId ? "organiser" : "member" },
+      ...(p.guarantor ? [{ token_hash: sha256Hex(demoToken(id, guarantorActor(p.id))), circle_id: id, subject: guarantorActor(p.id), role: "guarantor" }] : []),
+    ]);
+    await tx`insert into tokens ${tx(tokens, "token_hash", "circle_id", "subject", "role")} on conflict (token_hash) do nothing`;
+    await tx`insert into circles_meta (id, cast_json, seeded_at) values (${id}, ${JSON.stringify(cast)}, now())`;
   });
-  for (const p of PEOPLE) {
-    await issueToken(DEMO_ID, p.id, p.id === cast.organiserId ? "organiser" : "member", demoToken(DEMO_ID, p.id));
-    if (p.guarantor) await issueToken(DEMO_ID, guarantorActor(p.id), "guarantor", demoToken(DEMO_ID, guarantorActor(p.id)));
-  }
-  await sql`insert into circles_meta (id, cast_json, seeded_at) values (${DEMO_ID}, ${JSON.stringify(cast)}, now())
-            on conflict (id) do update set cast_json = excluded.cast_json, seeded_at = now()`;
   return cast;
 }
 
-export async function demoCast(): Promise<(DemoCast & { seededAt: Date }) | null> {
-  const rows = await db()<{ cast_json: string; seeded_at: Date }[]>`select cast_json, seeded_at from circles_meta where id = ${DEMO_ID}`;
+export async function demoCast(id: string = DEMO_ID): Promise<(DemoCast & { seededAt: Date }) | null> {
+  const rows = await db()<{ cast_json: string; seeded_at: Date }[]>`select cast_json, seeded_at from circles_meta where id = ${id}`;
   if (!rows[0]) return null;
   return { ...(JSON.parse(rows[0].cast_json) as DemoCast), seededAt: rows[0].seeded_at };
 }
 
-/** Keep the demo's "now" fresh: rebuild it when it is missing or more than a day old. */
+/** Keep the shared showcase group fresh: rebuild it when it is missing or more than a day old. */
 export async function ensureDemo(): Promise<DemoCast> {
-  const cast = await demoCast();
-  const fresh = cast && Date.now() - cast.seededAt.getTime() < DAY;
-  const exists = (await db()`select 1 from circles where id = ${DEMO_ID}`).length > 0;
-  if (cast && fresh && exists) return cast;
-  return seedDemo();
+  const cast = await demoCast(DEMO_ID);
+  if (cast && Date.now() - cast.seededAt.getTime() < DAY) return cast;
+  return seedDemo(DEMO_ID);
+}
+
+/** A private copy of the demo group for one visitor, so nobody's clicks change anyone else's demo. */
+export async function forkDemo(): Promise<{ id: string; cast: DemoCast }> {
+  // tidy up copies nobody has touched for two days
+  await db()`delete from circles where demo and id like 'demo-%' and created_at < now() - interval '2 days'`;
+  const id = `demo-${forkSuffix()}`;
+  const cast = await seedDemo(id);
+  return { id, cast };
+}
+
+export async function isDemoCircle(id: string): Promise<boolean> {
+  return (await db()`select 1 from circles where id = ${id} and demo`).length > 0;
 }

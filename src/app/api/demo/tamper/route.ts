@@ -1,6 +1,6 @@
 import { handle, HttpError } from "@/server/http";
 import { loadEvents, rewriteHistory } from "@/server/repo";
-import { DEMO_ID } from "@/server/demo/people";
+import { isDemoCircle } from "@/server/demo/seed";
 import type { EventMap, LedgerEvent } from "@/core/types";
 
 /**
@@ -9,10 +9,12 @@ import type { EventMap, LedgerEvent } from "@/core/types";
  * so the chain is internally consistent again. Every phone that saw the old
  * record notices anyway.
  */
-export const POST = handle(async () => {
-  const events = await loadEvents(DEMO_ID);
+export const POST = handle(async (req: Request) => {
+  const { circleId } = await req.json();
+  if (typeof circleId !== "string" || !(await isDemoCircle(circleId))) throw new HttpError(400, "Not a demo group.");
+  const events = await loadEvents(circleId);
   const target = events.find((e) => e.type === "payment.claimed" && (e.data as EventMap["payment.claimed"]).round === 2);
   if (!target) throw new HttpError(409, "Nothing to rewrite yet.");
-  await rewriteHistory(DEMO_ID, target.seq, (e: LedgerEvent) => ({ ...e, data: { ...(e.data as EventMap["payment.claimed"]), amount: 2_000 } }));
+  await rewriteHistory(circleId, target.seq, (e: LedgerEvent) => ({ ...e, data: { ...(e.data as EventMap["payment.claimed"]), amount: 2_000 } }));
   return { ok: true, seq: target.seq };
 });

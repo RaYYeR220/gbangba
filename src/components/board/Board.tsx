@@ -30,8 +30,8 @@ export function Board({ circleId }: { circleId: string }) {
   const [personal, setPersonal] = useState<string | null>(null);
 
   useEffect(() => {
-    if (c.demo) fetch("/api/demo/cast").then(async (r) => r.ok && setCast(await r.json()));
-  }, [c.demo]);
+    if (c.demo) fetch(`/api/demo/cast?c=${circleId}`).then(async (r) => r.ok && setCast(await r.json()));
+  }, [c.demo, circleId]);
 
   useEffect(() => {
     setInvite(localStorage.getItem(`gb:invite:${circleId}`));
@@ -65,16 +65,16 @@ export function Board({ circleId }: { circleId: string }) {
   const switchTo = useCallback(
     async (memberId: string, asGuarantor = false) => {
       setDemoBusy(memberId);
-      await post("/api/demo/persona", { memberId, asGuarantor }).catch(() => null);
+      await post("/api/demo/persona", { circleId, memberId, asGuarantor }).catch(() => null);
       await c.refresh();
       setDemoBusy(null);
     },
-    [c],
+    [c, circleId],
   );
 
   async function demoAction(kind: "tamper" | "restore" | "reset") {
     setDemoBusy(kind);
-    await post(`/api/demo/${kind}`).catch(() => null);
+    await post(`/api/demo/${kind}`, { circleId }).catch(() => null);
     if (kind === "reset") {
       localStorage.removeItem(`gb:copy:${circleId}`);
       location.reload();
