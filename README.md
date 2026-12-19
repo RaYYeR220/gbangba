@@ -48,7 +48,7 @@ Other pages: [read an old WhatsApp chat](https://gbangba.vercel.app/import) · [
 | Expected loss if one collector vanishes at a random turn | notebook ₦275,000 · Gbangba with 6 guaranteed turns ₦62,500 ([model](src/core/compare.ts)) |
 | Old-chat reading, 5 chats in 5 languages, 16 planted problems | **Akọ̀wé 16/16, 0 false alarms** · English keyword search 13/16, 55 false alarms ([eval](eval/results.json)) |
 | Sample receipts (genuine, edited time, wrong account, reused) | 4/4 judged as expected |
-| Automated tests | 56 (ledger, rules, draw, BLS beacon, receipts, alerts, chat parsing, comparison) |
+| Automated tests | 59 unit (ledger, rules, draw, BLS beacon, receipts, alerts, chat parsing, comparison) + 2 end-to-end on a phone viewport |
 
 ## Check it yourself
 
